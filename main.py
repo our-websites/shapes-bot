@@ -3042,7 +3042,7 @@ def on_ready(me):
     global bot_ready
     bot_ready = True
     try:
-        bot.set_status("online", "🔗 shapes-yapper.oriaxen.com")
+        bot.set_status("online", "🔗 https://shapes-yapper.oriaxen.com")
     except Exception as e:
         print(f"could not set status: {e}")
     start_server_watch()
