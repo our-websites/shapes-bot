@@ -415,17 +415,27 @@ async def serverinfo(interaction: discord.Interaction):
 
 
 def _welcome_embed(cfg, note=None):
-    embed = discord.Embed(title="Welcome messages", color=0x6366F1)
+    embed = discord.Embed(title="Welcome messages", color=int(cfg["color"], 16))
     where = f"in <#{cfg['channel']}>" if cfg["channel"] else "(no channel chosen)"
     embed.description = (f"✅ {note}\n\n" if note else "") + f"Welcoming is **{'on' if cfg['enabled'] else 'off'}** {where}."
     embed.add_field(name="Message", value=(cfg["message"] or "Not set")[:1000], inline=False)
     embed.add_field(name="DM", value=("On: " + cfg["dm_message"][:300]) if cfg["dm"] else "Off", inline=False)
-    embed.add_field(name="Style", value=("Embed" if cfg["embed"] else "Plain text") + (", bots included" if cfg["include_bots"] else ", bots skipped"), inline=False)
-    embed.set_footer(text="/welcome channel #c · message <text> · dm <text|off> · embed <on|off> · bots <on|off> · on · off · test. Use {user} {name} {server} {count}")
+    embed.add_field(name="Style", value=(f"Embed `#{cfg['color']}`" if cfg["embed"] else "Plain text") + (", with the member's picture" if cfg["avatar"] else "")
+                    + (", pings the member" if cfg["ping"] else "") + (", bots included" if cfg["include_bots"] else ", bots skipped")
+                    + (f"\nFooter: {cfg['footer']}" if cfg["footer"] else ""), inline=False)
+    embed.add_field(name="Goodbye", value=(f"On in <#{cfg['leave_channel']}>: " if cfg["leave"] else "Off. ") + (cfg["leave_message"] or "")[:300], inline=False)
+    embed.set_footer(text="/welcome channel|message|title|dm|embed|color|avatar|ping|footer|bots|leave|on|off|test. Use {user} {name} {server} {count}")
     return embed
 
 
-@bot.tree.command(name="welcome", description="Welcome new members: /welcome channel #c | message <text> | dm <text|off> | on | off | test")
+WELCOME_SWITCHES = {"embed": "embed", "bots": "include_bots", "avatar": "avatar", "ping": "ping", "leave": "leave"}
+WELCOME_TEXTS = {"message": ("message", "Message saved."), "text": ("message", "Message saved."), "msg": ("message", "Message saved."), "title": ("title", "Title saved."),
+                 "footer": ("footer", "Footer saved."), "leavemessage": ("leave_message", "Goodbye message saved.")}
+WELCOME_USAGE = ("Usage: `/welcome` (status) | `channel #c` | `message <text>` | `title <text>` | `footer <text>` | `color <hex>` | `dm <text|off>` | "
+                 "`embed|avatar|ping|bots on|off` | `leave on|off` | `leavechannel #c` | `leavemessage <text>` | `on` | `off` | `test` | `leavetest`")
+
+
+@bot.tree.command(name="welcome", description="Welcome new members: /welcome channel #c | message <text> | color <hex> | leave on | test ...")
 async def welcome(interaction: discord.Interaction, action: str = "status", *, rest: str = ""):
     if not await need_admin(interaction):
         return
@@ -439,17 +449,23 @@ async def welcome(interaction: discord.Interaction, action: str = "status", *, r
 
     if word in ("status", "", "panel"):
         pass
-    elif word in ("channel", "in"):
+    elif word in ("channel", "in", "leavechannel"):
         channel = resolve_channel(sid, rest)
         if not channel:
-            return await say("I couldn't find that channel. Usage: `/welcome channel #welcome`")
-        cfg["channel"], note = str(channel["id"]), f"Welcome messages go to <#{channel['id']}>."
-    elif word in ("message", "text", "msg"):
-        if not rest:
-            return await say("Usage: `/welcome message Welcome {user} to {server}!` ({user} {name} {server} {count} {id})")
-        cfg["message"], note = rest[:1500], "Message saved."
-    elif word == "title":
-        cfg["title"], note = rest[:100], "Title saved."
+            return await say(f"I couldn't find that channel. Usage: `/welcome {word} #welcome`")
+        key = "leave_channel" if word == "leavechannel" else "channel"
+        cfg[key], note = str(channel["id"]), f"{'Goodbye' if word == 'leavechannel' else 'Welcome'} messages go to <#{channel['id']}>."
+    elif word in WELCOME_TEXTS:
+        key, note = WELCOME_TEXTS[word]
+        if not rest and key in ("message", "leave_message"):
+            return await say(f"Usage: `/welcome {word} <text>` ({{user}} {{name}} {{server}} {{count}} {{id}})")
+        if len(rest) > m.WELCOME_TEXT_LIMITS[key]:
+            return await say(f"That's too long ({m.WELCOME_TEXT_LIMITS[key]} characters at most).")
+        cfg[key] = rest
+    elif word in ("color", "colour"):
+        if not m.HEX_COLOR.match(rest):
+            return await say("Give the colour as 6 hex digits, like `/welcome color 6366F1`.")
+        cfg["color"], note = rest.lstrip("#").upper(), "Colour saved."
     elif word == "dm":
         if rest.lower() in ("off", "disable"):
             cfg["dm"], note = False, "DM welcome is off."
@@ -457,10 +473,12 @@ async def welcome(interaction: discord.Interaction, action: str = "status", *, r
             cfg["dm"], note = True, "DM welcome is on."
         else:
             cfg["dm"], cfg["dm_message"], note = True, rest[:1500], "DM welcome is on."
-    elif word in ("embed", "bots"):
+    elif word in WELCOME_SWITCHES:
         if rest.lower() not in ("on", "off", "true", "false"):
             return await say(f"Usage: `/welcome {word} on` or `/welcome {word} off`")
-        cfg["embed" if word == "embed" else "include_bots"] = rest.lower() in ("on", "true")
+        if word == "leave" and rest.lower() in ("on", "true") and not (cfg["leave_channel"] and cfg["leave_message"]):
+            return await say("Set the goodbye channel and message first: `/welcome leavechannel #c` and `/welcome leavemessage <text>`")
+        cfg[WELCOME_SWITCHES[word]] = rest.lower() in ("on", "true")
         note = "Saved."
     elif word in ("on", "enable"):
         if not (cfg["channel"] or cfg["dm"]):
@@ -471,8 +489,11 @@ async def welcome(interaction: discord.Interaction, action: str = "status", *, r
     elif word == "test":
         result = send_welcome(sid, str(interaction.user.id), force=True)
         return await say(f"Sent a test welcome ({result})." if result else "Nothing was sent. Set a channel and message first.")
+    elif word == "leavetest":
+        result = m.send_leave(sid, str(interaction.user.id), force=True)
+        return await say("Sent a test goodbye." if result else "Nothing was sent. Set the goodbye channel and message first.")
     else:
-        return await say("Usage: `/welcome` (status) | `channel #c` | `message <text>` | `title <text>` | `dm <text|off>` | `embed on|off` | `bots on|off` | `on` | `off` | `test`")
+        return await say(WELCOME_USAGE)
     cfg = save_welcome(sid, cfg)
     await interaction.response.send_message(embed=_welcome_embed(cfg, note), ephemeral=True)
 

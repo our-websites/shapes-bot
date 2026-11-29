@@ -62,7 +62,8 @@ SPECS = {
     "holds": Spec("bot_holds", "server_id", [("name", "text"), ("since", "int"), ("delete_after", "int")]),
     "welcomed": Spec("bot_welcomed", "server_id", [("at", "int"), ("name", "text")]),
     "welcome": Spec("bot_welcome", "server_id", [("enabled", "bool"), ("channel", "text"), ("message", "text"), ("embed", "bool"), ("title", "text"),
-                                                 ("dm", "bool"), ("dm_message", "text"), ("include_bots", "bool")]),
+                                                 ("dm", "bool"), ("dm_message", "text"), ("include_bots", "bool"), ("color", "text"), ("avatar", "bool"),
+                                                 ("ping", "bool"), ("footer", "text"), ("leave", "bool"), ("leave_channel", "text"), ("leave_message", "text")]),
     "rverify": Spec("bot_rverify", "server_id", [("roles", "json")]),
 }
 # A name with no spec (a store added later, or one found in the old kv table) still works: it lives in bot_misc.
@@ -267,6 +268,7 @@ def _ensure_mode():
             return _mode
         try:
             _batch([(META_SQL, []), (MISC_SQL, [])] + [(s, []) for spec in SPECS.values() for s in create_statements(spec)])
+            _add_missing_columns()
             _mode = "tables" if _migrate_kv() else "kv"
         except Exception as e:
             print(f"[tables] setup failed ({e}); using the old kv table this run")
@@ -274,6 +276,19 @@ def _ensure_mode():
         if _mode == "kv":
             _query(KV_SQL)
         return _mode
+
+
+def _add_missing_columns():
+    """A spec that gained columns since its table was created (CREATE TABLE IF NOT EXISTS leaves the old table alone): add them."""
+    for spec in SPECS.values():
+        try:
+            have = {r["name"] for r in _query(f"PRAGMA table_info({spec.table})")}
+            for name, kind in spec.cols:
+                if have and name not in have:
+                    _query(f"ALTER TABLE {spec.table} ADD COLUMN {_q(name)} {'INTEGER' if kind in ('int', 'bool') else 'TEXT'}")
+                    print(f"[tables] added column {name} to {spec.table}")
+        except Exception as e:
+            print(f"[tables] couldn't check the columns of {spec.table}: {e}")
 
 
 def _flush_all():

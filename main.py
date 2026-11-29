@@ -2408,23 +2408,36 @@ def autorole_applies(cfg, server_id, user_id):
     return True
 
 
-# --- Member welcome: a message (and/or a DM) when someone joins ---
+# --- Member welcome and goodbye: a message (and/or a DM) when someone joins, a message when they leave ---
 
 WELCOME_DEFAULT = {"enabled": False, "channel": "", "message": "Welcome to **{server}**, {user}! You are member #{count}.", "embed": True,
-                   "title": "Welcome!", "dm": False, "dm_message": "Welcome to {server}, {name}! Have a great time.", "include_bots": False}
+                   "title": "Welcome!", "dm": False, "dm_message": "Welcome to {server}, {name}! Have a great time.", "include_bots": False,
+                   "color": "6366F1", "avatar": True, "ping": True, "footer": "",
+                   "leave": False, "leave_channel": "", "leave_message": "**{name}** left {server}. We are now {count} members."}
+WELCOME_TEXT_LIMITS = {"message": 1500, "dm_message": 1500, "leave_message": 1500, "title": 100, "footer": 200}
+WELCOME_BOOLS = ("enabled", "embed", "dm", "include_bots", "avatar", "ping", "leave")
+HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})$")
 
 
 def get_welcome(server_id):
     cfg = {**WELCOME_DEFAULT, **{k: v for k, v in (welcomeCfgDB.get(str(server_id)) or {}).items() if v is not None}}
-    cfg["channel"] = str(cfg.get("channel") or "")
+    cfg["channel"], cfg["leave_channel"] = str(cfg.get("channel") or ""), str(cfg.get("leave_channel") or "")
     return cfg
 
 
-def save_welcome(server_id, cfg):
+def _clean_welcome(cfg):
+    """The welcome settings as they are stored: booleans, trimmed texts, a 6-digit hex colour."""
     cfg = {**WELCOME_DEFAULT, **cfg}
-    out = {"enabled": bool(cfg["enabled"]), "channel": str(cfg["channel"] or ""), "message": str(cfg["message"] or "")[:1500],
-           "embed": bool(cfg["embed"]), "title": str(cfg["title"] or "")[:100], "dm": bool(cfg["dm"]),
-           "dm_message": str(cfg["dm_message"] or "")[:1500], "include_bots": bool(cfg["include_bots"])}
+    out = {k: bool(cfg[k]) for k in WELCOME_BOOLS}
+    out.update({k: str(cfg[k] or "").strip()[:n] for k, n in WELCOME_TEXT_LIMITS.items()})
+    out["channel"], out["leave_channel"] = str(cfg["channel"] or "").strip(), str(cfg["leave_channel"] or "").strip()
+    found = HEX_COLOR.match(str(cfg["color"] or "").strip())
+    out["color"] = found.group(1).upper() if found else WELCOME_DEFAULT["color"]
+    return out
+
+
+def save_welcome(server_id, cfg):
+    out = _clean_welcome(cfg)
     welcomeCfgDB.set(str(server_id), out)
     return out
 
@@ -2433,15 +2446,18 @@ def _vwelcome(v):
     """Checks a welcome settings dict from the dashboard; returns the cleaned dict or raises ValueError."""
     if not isinstance(v, dict):
         raise ValueError("Welcome needs an object of settings.")
-    out = {"enabled": bool(v.get("enabled")), "channel": str(v.get("channel") or "").strip(), "message": str(v.get("message") or "").strip(),
-           "embed": bool(v.get("embed", True)), "title": str(v.get("title") or "").strip(), "dm": bool(v.get("dm")),
-           "dm_message": str(v.get("dm_message") or "").strip(), "include_bots": bool(v.get("include_bots"))}
-    if len(out["message"]) > 1500 or len(out["dm_message"]) > 1500 or len(out["title"]) > 100:
-        raise ValueError("The message is too long (1500 characters at most, 100 for the title).")
+    for key, limit in WELCOME_TEXT_LIMITS.items():
+        if len(str(v.get(key) or "").strip()) > limit:
+            raise ValueError(f"The {key.replace('_', ' ')} is too long ({limit} characters at most).")
+    if str(v.get("color") or "").strip() and not HEX_COLOR.match(str(v["color"]).strip()):
+        raise ValueError("The colour must be 6 hex digits, like 6366F1.")
+    out = _clean_welcome({**v, "embed": v.get("embed", True), "avatar": v.get("avatar", True), "ping": v.get("ping", True)})
     if out["enabled"] and not out["channel"] and not out["dm"]:
         raise ValueError("Pick a welcome channel (or turn on the DM) before switching the welcome on.")
     if out["enabled"] and out["channel"] and not out["message"]:
         raise ValueError("Write the welcome message first.")
+    if out["leave"] and not (out["leave_channel"] and out["leave_message"]):
+        raise ValueError("Pick a channel and write the message for goodbyes before switching them on.")
     return out
 
 
@@ -2449,6 +2465,25 @@ def render_welcome(text, uid, name, server_name, count):
     """{user} mentions them, {name} is their name, {server} the server's name, {count} the member number."""
     return (str(text).replace("{user}", f"<@{uid}>").replace("{name}", str(name)).replace("{server}", str(server_name))
             .replace("{count}", str(count or "?")).replace("{id}", str(uid)))
+
+
+def _server_facts(sid):
+    try:
+        info = dict(cached(f"server:{sid}", 30, lambda: bot.server(sid)))
+        return info.get("name") or "the server", _total_of(info)
+    except Exception:
+        return "the server", None
+
+
+def _welcome_embed(cfg, user, text, title_text):
+    emb = {"description": text, "color": int(cfg["color"], 16)}
+    if title_text:
+        emb["title"] = title_text[:256]
+    if cfg["footer"]:
+        emb["footer"] = {"text": cfg["footer"]}
+    if cfg["avatar"] and getattr(user, "avatar_url", None):
+        emb["thumbnail"] = {"url": user.avatar_url}
+    return emb
 
 
 def send_welcome(sid, uid, force=False):
@@ -2460,21 +2495,15 @@ def send_welcome(sid, uid, force=False):
     user = YUser(uid, data=fetch_user(uid) or {})
     if user.is_bot and not (cfg["include_bots"] or force):
         return ""
-    try:
-        info = dict(cached(f"server:{sid}", 30, lambda: bot.server(sid)))
-        server_name = info.get("name") or "the server"
-        count = _total_of(info)
-    except Exception:
-        server_name, count = "the server", None
+    server_name, count = _server_facts(sid)
     sent = []
     if cfg["channel"] and cfg["message"]:
         text = render_welcome(cfg["message"], uid, user.display_name, server_name, count)
         try:
+            ping = f"<@{uid}>" if cfg["ping"] else ""
             if cfg["embed"]:
-                emb = {"description": text, "color": 0x6366F1}
-                if cfg["title"]:
-                    emb["title"] = render_welcome(cfg["title"], uid, user.display_name, server_name, count)[:256]
-                bot.send(cfg["channel"], f"<@{uid}>", embeds=[emb])
+                title = render_welcome(cfg["title"], uid, user.display_name, server_name, count) if cfg["title"] else ""
+                bot.send(cfg["channel"], ping, embeds=[_welcome_embed(cfg, user, text, title)])
             else:
                 bot.send(cfg["channel"], text)
             sent.append("channel")
@@ -2487,6 +2516,27 @@ def send_welcome(sid, uid, force=False):
         except Exception as e:
             print(f"[welcome] couldn't DM {uid}: {type(e).__name__}: {e}")
     return "+".join(sent)
+
+
+def send_leave(sid, uid, force=False):
+    """The goodbye message in the goodbye channel. Returns "channel" when it was posted, else ""."""
+    cfg = get_welcome(sid)
+    if not ((cfg["leave"] or force) and cfg["leave_channel"] and cfg["leave_message"]):
+        return ""
+    user = YUser(uid, data=fetch_user(uid) or {})
+    if user.is_bot and not (cfg["include_bots"] or force):
+        return ""
+    server_name, count = _server_facts(sid)
+    text = render_welcome(cfg["leave_message"], uid, user.display_name, server_name, count).replace(f"<@{uid}>", f"**{user.display_name}**")
+    try:
+        if cfg["embed"]:
+            bot.send(cfg["leave_channel"], "", embeds=[_welcome_embed(cfg, user, text, "")])
+        else:
+            bot.send(cfg["leave_channel"], text)
+        return "channel"
+    except Exception as e:
+        print(f"[goodbye] couldn't post in {cfg['leave_channel']}: {type(e).__name__}: {e}")
+        return ""
 
 
 # ====================================================================================================
@@ -2937,6 +2987,14 @@ def on_test(ev):
     note = _first(dict(ev), "message", "note")
     print(f"[test] ✅ Test event received{f': {note}' if note else ''}. The bot is connected and getting events. "
           f"(event id {_first(dict(ev), 'id') or '?'}, bot ready: {bot_ready})")
+
+
+@bot.on("member_leave")
+def on_member_leave(ev):
+    try:
+        send_leave(ev.server_id, ev.user_id)
+    except Exception as e:
+        print(f"[goodbye] {type(e).__name__}: {e}")
 
 
 @bot.on("ready")

@@ -386,14 +386,21 @@ function autorole() {
 
 function welcome() {
   const w = detail.welcome;
-  const [enL, en] = check('Welcome new members', w.enabled), [embL, emb] = check('Send as an embed', w.embed), [dmL, dm] = check('Also send a DM', w.dm), [bL, bots] = check('Welcome bots too', w.include_bots);
-  const chan = select(chans(), w.channel, 'No channel'), title = h('input', { value: w.title || '', placeholder: 'Embed title' });
-  const msg = h('textarea', {}, w.message || ''), dmMsg = h('textarea', {}, w.dm_message || '');
+  const [enL, en] = check('Welcome new members', w.enabled), [embL, emb] = check('Send as an embed', w.embed), [avL, av] = check("Show the member's picture", w.avatar),
+    [pgL, pg] = check('Ping the member', w.ping), [dmL, dm] = check('Also send a DM', w.dm), [bL, bots] = check('Include bots', w.include_bots),
+    [lvL, lv] = check('Post a goodbye when someone leaves', w.leave);
+  const chan = select(chans(), w.channel, 'No channel'), lchan = select(chans(), w.leave_channel, 'No channel');
+  const title = h('input', { value: w.title || '', placeholder: 'Embed title' }), footer = h('input', { value: w.footer || '', placeholder: 'Embed footer (optional)' });
+  const color = h('input', { value: w.color || '6366F1', placeholder: '6366F1', maxlength: '7' });
+  const msg = h('textarea', {}, w.message || ''), dmMsg = h('textarea', {}, w.dm_message || ''), lMsg = h('textarea', {}, w.leave_message || '');
   const sv = h('button', { class: 'primary' }, 'Save welcome'), st = h('div', { class: 'status' });
-  save(sv, st, async () => { await api('/me/servers/' + sid() + '/welcome', { enabled: en.checked, channel: chan.value, message: msg.value, embed: emb.checked, title: title.value, dm: dm.checked, dm_message: dmMsg.value, include_bots: bots.checked }); detail = null; });
-  return [...head('Welcome', 'Greet people when they join. Use {user} (mention), {name}, {server}, {count} and {id} in the text. Members who joined while the bot was offline are welcomed when it starts again.'), panel('Settings', null,
-    h('div', { class: 'row' }, enL, embL, dmL, bL), h('div', { class: 'row' }, field('Channel', chan), field('Embed title', title)),
-    field('Channel message', msg, 'row'), field('DM message', dmMsg, 'row'), h('div', { class: 'row' }, sv, st))];
+  save(sv, st, async () => { await api('/me/servers/' + sid() + '/welcome', { enabled: en.checked, channel: chan.value, message: msg.value, embed: emb.checked, avatar: av.checked, ping: pg.checked,
+    title: title.value, footer: footer.value, color: color.value, dm: dm.checked, dm_message: dmMsg.value, include_bots: bots.checked,
+    leave: lv.checked, leave_channel: lchan.value, leave_message: lMsg.value }); detail = null; });
+  return [...head('Welcome', 'Greet people when they join and say goodbye when they leave. Use {user} (mention), {name}, {server}, {count} and {id} in the text. Members who joined while the bot was offline are welcomed when it starts again.'),
+    panel('Welcome', null, h('div', { class: 'row' }, enL, embL, avL, pgL, bL), h('div', { class: 'row' }, field('Channel', chan), field('Embed title', title)),
+      h('div', { class: 'row' }, field('Embed colour (hex)', color), field('Embed footer', footer)), field('Channel message', msg, 'row'), h('div', { class: 'row' }, dmL), field('DM message', dmMsg, 'row')),
+    panel('Goodbye', null, h('div', { class: 'row' }, lvL), h('div', { class: 'row' }, field('Goodbye channel', lchan)), field('Goodbye message', lMsg, 'row'), h('div', { class: 'row' }, sv, st))];
 }
 
 function automod() {
