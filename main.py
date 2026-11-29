@@ -1428,6 +1428,7 @@ embedDB = Table("embed")
 usersDB = Table("users")
 autoroleDB = Table("autorole")
 welcomeCfgDB = Table("welcome")     # server id -> its member welcome settings
+modcfgDB = Table("modcfg")              # server id -> its moderation settings (log channel, warning escalation, ...)
 warnsDB = Table("warns")                # "server:user" -> that person's warnings in that server
 botstateDB = Table("botstate")        # small facts about the bot itself (when it was last running)
 AI_DB = Table("ai")
@@ -2229,10 +2230,11 @@ def cancel_data_hold(sid, name=None, why="it was added back"):
 def purge_server_data(sid):
     """Delete everything stored for one server (settings, counting, logs). Per-person data is never touched here."""
     sid = str(sid)
-    for db in (countingDB, autoroleDB, automodDB, cmdlogcfgDB, holdsDB, welcomedDB, welcomeCfgDB):
+    for db in (countingDB, autoroleDB, automodDB, cmdlogcfgDB, holdsDB, welcomedDB, welcomeCfgDB, modcfgDB):
         db.remove(sid)
     for key in [k for k in cmdlogDB.items() if k.startswith(f"{sid}:")]:
         cmdlogDB.remove(key)
+    modcfgDB.remove(str(sid))
     for key in [k for k in warnsDB.items() if k.startswith(f"{sid}:")]:
         warnsDB.remove(key)
     for key, row in list(actionsDB.items().items()):
@@ -2406,6 +2408,44 @@ def autorole_applies(cfg, server_id, user_id):
     if not cfg["include_bots"]:
         return not YUser(user_id, data=fetch_user(user_id) or {}).is_bot
     return True
+
+
+# --- Moderation settings: where actions are logged and what repeated warnings lead to ---
+
+MODCFG_DEFAULT = {"log_channel": "", "dm_users": True, "require_reason": False, "warn_action": "none", "warn_threshold": 3, "warn_minutes": 60}
+WARN_ACTIONS = ("none", "timeout", "kick", "ban")
+
+
+def get_modcfg(server_id):
+    cfg = {**MODCFG_DEFAULT, **{k: v for k, v in (modcfgDB.get(str(server_id)) or {}).items() if v is not None}}
+    cfg["log_channel"] = str(cfg.get("log_channel") or "")
+    return cfg
+
+
+def _vmodcfg(v):
+    """Checks moderation settings from the dashboard or /modsettings; returns the cleaned dict or raises ValueError."""
+    if not isinstance(v, dict):
+        raise ValueError("Moderation settings need an object.")
+    cfg = {**MODCFG_DEFAULT, **v}
+    action = str(cfg["warn_action"] or "none").lower()
+    if action not in WARN_ACTIONS:
+        raise ValueError("Warning action must be one of: " + ", ".join(WARN_ACTIONS) + ".")
+    try:
+        threshold, minutes = int(cfg["warn_threshold"]), int(cfg["warn_minutes"])
+    except (TypeError, ValueError):
+        raise ValueError("The warning limit and timeout length must be numbers.")
+    if not 1 <= threshold <= 50:
+        raise ValueError("The warning limit must be between 1 and 50.")
+    if not 1 <= minutes <= 40320:
+        raise ValueError("The timeout length must be between 1 and 40320 minutes (28 days).")
+    return {"log_channel": str(cfg["log_channel"] or "").strip(), "dm_users": bool(cfg["dm_users"]), "require_reason": bool(cfg["require_reason"]),
+            "warn_action": action, "warn_threshold": threshold, "warn_minutes": minutes}
+
+
+def save_modcfg(server_id, cfg):
+    out = _vmodcfg(cfg)
+    modcfgDB.set(str(server_id), out)
+    return out
 
 
 # --- Member welcome and goodbye: a message (and/or a DM) when someone joins, a message when they leave ---

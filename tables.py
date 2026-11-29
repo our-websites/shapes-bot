@@ -61,6 +61,8 @@ SPECS = {
                                                    ("added_by", "text"), ("added_at", "int"), ("icon", "text")]),
     "holds": Spec("bot_holds", "server_id", [("name", "text"), ("since", "int"), ("delete_after", "int")]),
     "welcomed": Spec("bot_welcomed", "server_id", [("at", "int"), ("name", "text")]),
+    "modcfg": Spec("bot_modcfg", "server_id", [("log_channel", "text"), ("dm_users", "bool"), ("require_reason", "bool"), ("warn_action", "text"),
+                                               ("warn_threshold", "int"), ("warn_minutes", "int")]),
     "welcome": Spec("bot_welcome", "server_id", [("enabled", "bool"), ("channel", "text"), ("message", "text"), ("embed", "bool"), ("title", "text"),
                                                  ("dm", "bool"), ("dm_message", "text"), ("include_bots", "bool"), ("color", "text"), ("avatar", "bool"),
                                                  ("ping", "bool"), ("footer", "text"), ("leave", "bool"), ("leave_channel", "text"), ("leave_message", "text")]),

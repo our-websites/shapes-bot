@@ -183,7 +183,7 @@ function loginPage() {
 
 // ---------------------------------------------------------------- state: which server (if any) and which section
 let listing = null, current = null, section = 'overview', detail = null;
-const SECTIONS = [['overview', '🏠  Overview'], ['counting', '🔢  Counting'], ['autorole', '🎭  Autorole'], ['welcome', '👋  Welcome'], ['roles', '🏷️  Give roles'], ['automod', '🛡️  Automod'], ['say', '📣  Send as Shapes'], ['dm', '✉️  Message members'], ['cmdlog', '📜  Command log'], ['activity', '🕘  Activity log'], ['partner', '🤝  Partner info']];
+const SECTIONS = [['overview', '🏠  Overview'], ['counting', '🔢  Counting'], ['autorole', '🎭  Autorole'], ['welcome', '👋  Welcome'], ['moderation', '⚖️  Moderation'], ['roles', '🏷️  Give roles'], ['automod', '🛡️  Automod'], ['say', '📣  Send as Shapes'], ['dm', '✉️  Message members'], ['cmdlog', '📜  Command log'], ['activity', '🕘  Activity log'], ['partner', '🤝  Partner info']];
 const PUBLIC_SECTIONS = [['overview', '🏠  Overview'], ['leaderboard', '🔢  Counting']];
 
 function pip(label, child, onclick, current, extra = '') {
@@ -290,7 +290,7 @@ const head = (title, about) => [h('h1', {}, title), about ? h('p', { class: 'sub
 
 async function buildSection() {
   if (section === 'overview') return overview();
-  return ({ counting, autorole, welcome, roles, automod, say, dm, cmdlog, activity, partner, leaderboard })[section]();
+  return ({ counting, autorole, welcome, moderation, roles, automod, say, dm, cmdlog, activity, partner, leaderboard })[section]();
 }
 
 async function overview() {
@@ -401,6 +401,19 @@ function welcome() {
     panel('Welcome', null, h('div', { class: 'row' }, enL, embL, avL, pgL, bL), h('div', { class: 'row' }, field('Channel', chan), field('Embed title', title)),
       h('div', { class: 'row' }, field('Embed colour (hex)', color), field('Embed footer', footer)), field('Channel message', msg, 'row'), h('div', { class: 'row' }, dmL), field('DM message', dmMsg, 'row')),
     panel('Goodbye', null, h('div', { class: 'row' }, lvL), h('div', { class: 'row' }, field('Goodbye channel', lchan)), field('Goodbye message', lMsg, 'row'), h('div', { class: 'row' }, sv, st))];
+}
+
+function moderation() {
+  const c = detail.moderation;
+  const [dmL, dm] = check('Send members a DM when they are kicked, banned, timed out or warned', c.dm_users), [rL, req] = check('Require a reason for moderation commands', c.require_reason);
+  const log = select(chans(), c.log_channel, 'Off (no log)');
+  const action = h('select', {}, ...[['none', 'Do nothing'], ['timeout', 'Time them out'], ['kick', 'Kick them'], ['ban', 'Ban them']].map(([v, t]) => { const o = h('option', { value: v }, t); o.selected = v === c.warn_action; return o; }));
+  const limit = h('input', { type: 'number', min: '1', max: '50', value: String(c.warn_threshold) }), mins = h('input', { type: 'number', min: '1', max: '40320', value: String(c.warn_minutes) });
+  const sv = h('button', { class: 'primary' }, 'Save moderation'), st = h('div', { class: 'status' });
+  save(sv, st, async () => { await api('/me/servers/' + sid() + '/moderation', { log_channel: log.value, dm_users: dm.checked, require_reason: req.checked, warn_action: action.value, warn_threshold: Number(limit.value), warn_minutes: Number(mins.value) }); detail = null; });
+  return [...head('Moderation', 'What /kick, /ban, /timeout, /warn and the other moderation commands log, and what repeated warnings lead to.'),
+    panel('Logging', null, h('div', { class: 'row' }, field('Mod log channel', log)), h('div', { class: 'row' }, dmL), h('div', { class: 'row' }, rL)),
+    panel('Warnings', 'When a member reaches the limit (and again at every multiple of it), the action happens automatically.', h('div', { class: 'row' }, field('Warning limit', limit), field('Then', action), field('Timeout length (minutes)', mins)), h('div', { class: 'row' }, sv, st))];
 }
 
 function automod() {
