@@ -168,8 +168,8 @@ def register(m):
         mod = moderation_module()
         try:
             cfg = mod.validate_modcfg(g, request.get_json(silent=True) or {})
-        except ValueError as e:
-            return jsonify({"error": str(e)}), 400
+        except ValueError:
+            return jsonify({"error": "Invalid moderation configuration."}), 400
         mod.save_modcfg(g.id, cfg)
         return jsonify({"ok": True})
 
