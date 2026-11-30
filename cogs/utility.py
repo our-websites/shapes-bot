@@ -58,7 +58,8 @@ async def _server_only(interaction):
     return True
 
 
-@bot.tree.command(name="userinfo", description="Information about a member of this server: /userinfo [@user]")
+@bot.tree.command(name="userinfo", description="Information about a member of this server")
+@app_commands.describe(user="Who to look up (you by default)")
 async def userinfo(interaction: discord.Interaction, user: discord.User = None):
     if not await _server_only(interaction):
         return
@@ -84,7 +85,8 @@ async def userinfo(interaction: discord.Interaction, user: discord.User = None):
     await interaction.response.send_message(embed=embed)
 
 
-@bot.tree.command(name="roleinfo", description="Information about a role: /roleinfo <role>")
+@bot.tree.command(name="roleinfo", description="Information about a role")
+@app_commands.describe(role="The role to look up")
 async def roleinfo(interaction: discord.Interaction, role: discord.Role):
     if not await _server_only(interaction):
         return
@@ -119,7 +121,8 @@ async def membercount(interaction: discord.Interaction):
     await interaction.response.send_message(embed=_embed(interaction, info.get("name") or "Members", text))
 
 
-@bot.tree.command(name="poll", description="Start a poll people vote on with reactions: /poll <question> [choice | choice | ...]")
+@bot.tree.command(name="poll", description="Start a poll people vote on with reactions")
+@app_commands.describe(question="What to ask", options="Choices separated by | (empty makes a yes/no poll)")
 async def poll(interaction: discord.Interaction, question: str, options: str = ""):
     # The question is one word at a time in a typed command, so a question with spaces goes in quotes: /poll "Pizza or tacos?" pizza | tacos
     choices = [o.strip() for o in options.split("|") if o.strip()]
@@ -137,7 +140,8 @@ async def poll(interaction: discord.Interaction, question: str, options: str = "
             break
 
 
-@bot.tree.command(name="remind", description="Remind you of something later: /remind <10m|2h30m|1d> <what>")
+@bot.tree.command(name="remind", description="Remind you of something later")
+@app_commands.describe(when="How long, like 10m, 2h30m or 1d", text="What to remind you of")
 async def remind(interaction: discord.Interaction, when: str, text: str):
     seconds = parse_duration(when)
     if not seconds or seconds > MAX_SECONDS:

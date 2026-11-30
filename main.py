@@ -1016,6 +1016,9 @@ class Interaction:
         self._sent_first = False
         self._answered = False          # the slash command's one interaction answer has been used
         self._placeholder = None
+        self._lock = threading.Lock()
+        self._ack_timer = None
+        self._typing_stop = None
         self.created_at = datetime.now(timezone.utc)
         if msg is not None:
             self.channel_id = msg.get("channel_id")
@@ -1047,21 +1050,53 @@ class Interaction:
         return m if m is not None and callable(getattr(m, "_answer", None)) and m.get("interaction") else None
 
     def _defer(self, ephemeral=False):
+        """Slow work ahead: show "Shapes is typing…" until the answer is ready (bot.typing, yapper.py 1.9.0+).
+        A slash command has to be answered within 3 seconds, so when the answer isn't ready by then the command is
+        acknowledged without a message and the answer arrives as a normal message."""
         self._deferred = True
-        via = self._command_msg()
-        if via is not None and not self._answered and not ephemeral:
-            # a command must be answered quickly: put a placeholder up now, the real answer replaces it
+        if ephemeral or self._click is not None or self._typing_stop is not None or not hasattr(BOT, "typing"):
+            return
+        stop = self._typing_stop = threading.Event()
+
+        def keep_typing():
+            deadline = time.time() + 600
+            while not stop.is_set() and time.time() < deadline:
+                try:
+                    BOT.typing(self.channel_id)
+                except Exception:
+                    pass
+                if stop.wait(5):
+                    break
+        threading.Thread(target=keep_typing, daemon=True, name="typing").start()
+        if self._command_msg() is not None:
+            self._ack_timer = threading.Timer(2.5, self._late_ack)
+            self._ack_timer.daemon = True
+            self._ack_timer.start()
+
+    def _late_ack(self):
+        with self._lock:
+            via = self._command_msg()
+            if via is None or self._answered:
+                return
             try:
-                sent = _post(self.channel_id, "⏳ Working on it…", via=via)
+                via._answer("ack")
             except Exception:
                 traceback.print_exc()
-                return
             self._answered = True
-            if sent.id:
-                self._placeholder = self._original = sent
+
+    def _stop_typing(self):
+        stop, timer = self._typing_stop, self._ack_timer
+        if timer is not None:
+            timer.cancel()
+        if stop is not None:
+            stop.set()
 
     def _send(self, content, embed, view, ephemeral):
         self._responded = True
+        if not ephemeral:
+            self._stop_typing()
+        with self._lock:       # the 3-second acknowledgement may be firing right now: wait for it so `_answered` is true
+            pass
         if not ephemeral and not self._sent_first and looks_private(content, embed):
             ephemeral = True
         if self._click is not None:
@@ -1131,12 +1166,45 @@ class _Usage(Exception):
     pass
 
 
+_OPTION_TYPES = {int: "integer", float: "number", bool: "boolean"}      # YUser / YRole are added below, once they exist
+_MENU_PERMISSIONS = {"kick_members", "ban_members", "manage_roles", "manage_messages"}
+
+
 class _Spec:
     def __init__(self, name, description, fn):
         self.name = name
         self.description = description
         self.fn = fn
         self.params = list(inspect.signature(fn).parameters.values())[1:]
+
+    def options(self):
+        """What /name takes, for yapper.py (the / menu shows how to fill it in; telemetry reports it): the parameters of the
+        function, their descriptions (app_commands.describe) and choices (app_commands.choices). None when they don't fit
+        what Yapin' allows (up to 10, required ones first), and the command then reads its text the old way."""
+        desc, picks = getattr(self.fn, "_opt_desc", {}), getattr(self.fn, "_opt_choices", {})
+        out, optional = [], False
+        for p in self.params:
+            ann = _unwrap(p.annotation)
+            o = {"name": p.name.lower(), "type": _OPTION_TYPES.get(ann, "string"), "required": p.default is inspect.Parameter.empty}
+            if p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD) or not re.fullmatch(r"[a-z0-9_-]{1,32}", o["name"]):
+                return None
+            if o["required"] and optional:
+                return None
+            optional = optional or not o["required"]
+            if p.name in desc:
+                o["description"] = str(desc[p.name])[:100]
+            if p.name in picks:
+                o["choices"] = [{"name": str(c.name)[:100], "value": c.value} for c in picks[p.name]][:25]
+            out.append(o)
+        return out if len(out) <= 10 else None
+
+    @property
+    def permission(self):
+        """The Yapin' permission needed to see and use this command (@app_commands.default_permissions), when it's one Yapin' documents."""
+        for key, on in (getattr(self.fn, "_perms", None) or {}).items():
+            if on and key in _MENU_PERMISSIONS:
+                return key
+        return None
 
     @property
     def usage(self):
@@ -1199,6 +1267,23 @@ def _parse(spec, raw, inter):
     return kwargs
 
 
+def _from_options(spec, given, inter):
+    """kwargs from the values yapper.py already read by name (msg.options): users and roles arrive as ids."""
+    kwargs = {}
+    for p in spec.params:
+        key = p.name.lower()
+        if key not in given or given[key] in (None, ""):
+            continue
+        value, ann = given[key], _unwrap(p.annotation)
+        if ann in (YUser, YRole):
+            kwargs[p.name] = _convert(str(value), ann, inter)
+        elif ann is float:
+            kwargs[p.name] = float(value)
+        else:
+            kwargs[p.name] = value
+    return kwargs
+
+
 COMMAND_HOOKS = []      # functions called as hook(command_name, msg) whenever someone runs a command (e.g. command logging)
 
 
@@ -1255,7 +1340,8 @@ def _run_command_inner(spec, msg):
             _dm_channels[str(msg.get("channel_id"))] = who
             log_dm("in", who, f"/{spec.name} {msg.get('args') or ''}".strip(), "command in a DM", name=msg.get("author_username") or msg.get("username"))
     try:
-        kwargs = _parse(spec, msg.get("args"), inter)
+        given = getattr(msg, "options", None)
+        kwargs = _from_options(spec, given, inter) if getattr(spec, "opts", None) and isinstance(given, dict) else _parse(spec, msg.get("args"), inter)
     except _Usage as e:
         _safe_reply(inter, str(e) if str(e).startswith("Usage") else f"{e}\nUsage: {spec.usage}")
         return
@@ -1268,6 +1354,8 @@ def _run_command_inner(spec, msg):
         print(f"[cmd] /{spec.name} failed:")
         traceback.print_exc()
         _safe_reply(inter, f"⚠️ Something went wrong running /{spec.name}.")
+    finally:
+        inter._stop_typing()
 
 
 def _safe_reply(inter, text):
@@ -1356,10 +1444,17 @@ def install(bot):
         _pool_api(bot)
     except Exception as e:
         print(f"[shim] connection pooling unavailable, using the SDK's default: {e}")
+    _OPTION_TYPES.update({YUser: "user", YRole: "role"})
     for spec in tree.commands.values():
         def handler(msg, spec=spec):
             threading.Thread(target=_run_command, args=(spec, msg), daemon=True, name=f"cmd-{spec.name}").start()
-        bot.add_command(spec.name, spec.description, handler)
+        spec.opts = spec.options()
+        try:
+            bot.add_command(spec.name, spec.description, handler, options=spec.opts or None, permission=spec.permission)
+        except ValueError as e:       # Yapin' wouldn't take the options: register the command plainly
+            print(f"[shim] /{spec.name}: {e}; registered without options")
+            spec.opts = None
+            bot.add_command(spec.name, spec.description, handler)
     bot.button("v:")(_on_click)
     threading.Thread(target=_sweeper, daemon=True, name="view-sweeper").start()
 
@@ -1373,6 +1468,16 @@ def _noop_decorator(*_a, **_k):
     return deco
 
 
+def _remember(attr):
+    """A decorator that keeps its keyword arguments on the command function (read when the command is registered)."""
+    def decorator(*_a, **kw):
+        def deco(fn):
+            setattr(fn, attr, {**getattr(fn, attr, {}), **kw})
+            return fn
+        return deco
+    return decorator
+
+
 class _Choice:
     def __init__(self, name, value):
         self.name, self.value = name, value
@@ -1383,8 +1488,8 @@ discord = types.SimpleNamespace(
     ui=ui, ButtonStyle=ButtonStyle, utils=types.SimpleNamespace(utcnow=utcnow),
 )
 app_commands = types.SimpleNamespace(
-    allowed_installs=_noop_decorator, allowed_contexts=_noop_decorator, describe=_noop_decorator,
-    choices=_noop_decorator, default_permissions=_noop_decorator, Choice=_Choice,
+    allowed_installs=_noop_decorator, allowed_contexts=_noop_decorator, describe=_remember("_opt_desc"),
+    choices=_remember("_opt_choices"), default_permissions=_remember("_perms"), Choice=_Choice,
 )
 commands = types.SimpleNamespace(bot_has_permissions=_noop_decorator)
 

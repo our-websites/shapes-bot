@@ -1,4 +1,4 @@
-yapper.py>=1.8.5
+yapper.py>=1.9.0
 python-dotenv
 flask
 flask-cors

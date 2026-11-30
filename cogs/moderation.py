@@ -119,7 +119,9 @@ def _server_name(sid):
         return "the server"
 
 
-@bot.tree.command(name="kick", description="Kick a member: /kick @user [reason]")
+@bot.tree.command(name="kick", description="Kick a member from the server")
+@app_commands.default_permissions(kick_members=True)
+@app_commands.describe(user="Who to kick", reason="Why (kept in the mod log)")
 async def kick(interaction: discord.Interaction, user: discord.User, reason: str = ""):
     if not await _gate(interaction, "kick_members") or not await _target_ok(interaction, user) or not await _reason_ok(interaction, reason):
         return
@@ -130,7 +132,9 @@ async def kick(interaction: discord.Interaction, user: discord.User, reason: str
         await interaction.response.send_message(embed=_embed(interaction, "👢 Kicked", f"<@{user.id}> was kicked.\n**Reason:** {_reason(reason)}"))
 
 
-@bot.tree.command(name="ban", description="Ban a member: /ban @user [reason]")
+@bot.tree.command(name="ban", description="Ban a member from the server")
+@app_commands.default_permissions(ban_members=True)
+@app_commands.describe(user="Who to ban", reason="Why (kept in the mod log)")
 async def ban(interaction: discord.Interaction, user: discord.User, reason: str = ""):
     if not await _gate(interaction, "ban_members") or not await _target_ok(interaction, user) or not await _reason_ok(interaction, reason):
         return
@@ -141,7 +145,9 @@ async def ban(interaction: discord.Interaction, user: discord.User, reason: str 
         await interaction.response.send_message(embed=_embed(interaction, "🔨 Banned", f"<@{user.id}> was banned.\n**Reason:** {_reason(reason)}"))
 
 
-@bot.tree.command(name="unban", description="Unban someone by their user ID: /unban <id>")
+@bot.tree.command(name="unban", description="Unban someone by their user ID")
+@app_commands.default_permissions(ban_members=True)
+@app_commands.describe(user_id="The ID of the person to unban")
 async def unban(interaction: discord.Interaction, user_id: str):
     if not await _gate(interaction, "ban_members"):
         return
@@ -153,7 +159,8 @@ async def unban(interaction: discord.Interaction, user_id: str):
         await interaction.response.send_message(embed=_embed(interaction, "✅ Unbanned", f"<@{user_id}> was unbanned."))
 
 
-@bot.tree.command(name="timeout", description="Time a member out: /timeout @user <minutes> [reason]")
+@bot.tree.command(name="timeout", description="Time a member out so they can't chat for a while")
+@app_commands.describe(user="Who to time out", minutes="How many minutes", reason="Why (kept in the mod log)")
 async def timeout(interaction: discord.Interaction, user: discord.User, minutes: int, reason: str = ""):
     if not await _gate(interaction, "moderate_members") or not await _target_ok(interaction, user) or not await _reason_ok(interaction, reason):
         return
@@ -165,7 +172,8 @@ async def timeout(interaction: discord.Interaction, user: discord.User, minutes:
         await interaction.response.send_message(embed=_embed(interaction, "🔇 Timed out", f"<@{user.id}> is timed out until <t:{until}:f> (<t:{until}:R>).\n**Reason:** {_reason(reason)}"))
 
 
-@bot.tree.command(name="untimeout", description="Remove a member's timeout: /untimeout @user")
+@bot.tree.command(name="untimeout", description="Remove a member's timeout")
+@app_commands.describe(user="Whose timeout to remove")
 async def untimeout(interaction: discord.Interaction, user: discord.User):
     if not await _gate(interaction, "moderate_members"):
         return
@@ -173,7 +181,9 @@ async def untimeout(interaction: discord.Interaction, user: discord.User):
         await interaction.response.send_message(embed=_embed(interaction, "🔊 Timeout removed", f"<@{user.id}> can talk again."))
 
 
-@bot.tree.command(name="purge", description="Delete recent messages here: /purge <amount 1-100> [@user]")
+@bot.tree.command(name="purge", description="Delete recent messages in this channel")
+@app_commands.default_permissions(manage_messages=True)
+@app_commands.describe(amount="How many messages, 1 to 100", user="Only delete this person's messages")
 async def purge(interaction: discord.Interaction, amount: int, user: discord.User = None):
     if not await _gate(interaction, "manage_messages"):
         return
@@ -195,7 +205,8 @@ async def purge(interaction: discord.Interaction, amount: int, user: discord.Use
     await _say(interaction, f"🧹 Deleted **{n}** message{'s' if n != 1 else ''}" + (f" from <@{user.id}>" if user else "") + ".")
 
 
-@bot.tree.command(name="slowmode", description="Set this channel's slowmode (0 turns it off): /slowmode <seconds>")
+@bot.tree.command(name="slowmode", description="Set this channel's slowmode (0 turns it off)")
+@app_commands.describe(seconds="Seconds between messages")
 async def slowmode(interaction: discord.Interaction, seconds: int):
     if not await _gate(interaction, "manage_channels"):
         return
@@ -224,7 +235,8 @@ async def unlock(interaction: discord.Interaction):
         await interaction.response.send_message(embed=_embed(interaction, "🔓 Unlocked", "Members can send messages here again."))
 
 
-@bot.tree.command(name="nick", description="Change a nickname: /nick @user [new nickname]")
+@bot.tree.command(name="nick", description="Change a member's nickname")
+@app_commands.describe(user="Whose nickname to change", nickname="The new nickname (empty resets it)")
 async def nick(interaction: discord.Interaction, user: discord.User, nickname: str = ""):
     if not await _gate(interaction, "manage_nicknames"):
         return
@@ -258,7 +270,8 @@ def _escalate(interaction, user, count, cfg):
     return f"\n⚖️ They reached the limit of {cfg['warn_threshold']} warnings and were **{done}**."
 
 
-@bot.tree.command(name="warn", description="Warn a member (kept on record, they get a DM): /warn @user <reason>")
+@bot.tree.command(name="warn", description="Warn a member (kept on record, they get a DM)")
+@app_commands.describe(user="Who to warn", reason="Why")
 async def warn(interaction: discord.Interaction, user: discord.User, reason: str):
     if not await _gate(interaction, "moderate_members") or not await _target_ok(interaction, user):
         return
@@ -278,7 +291,8 @@ async def warn(interaction: discord.Interaction, user: discord.User, reason: str
     await interaction.response.send_message(embed=_embed(interaction, "⚠️ Warned", f"<@{user.id}> now has **{len(rows)}** warning{'s' if len(rows) != 1 else ''}.\n**Reason:** {_reason(reason)}{extra}"))
 
 
-@bot.tree.command(name="warnings", description="See a member's warnings: /warnings @user")
+@bot.tree.command(name="warnings", description="See a member's warnings")
+@app_commands.describe(user="Whose warnings to see")
 async def warnings(interaction: discord.Interaction, user: discord.User):
     if not await _gate(interaction, "moderate_members"):
         return
@@ -289,7 +303,8 @@ async def warnings(interaction: discord.Interaction, user: discord.User):
     await interaction.response.send_message(embed=_embed(interaction, f"Warnings: {len(rows)}", f"<@{user.id}>\n\n" + "\n".join(lines)), ephemeral=True)
 
 
-@bot.tree.command(name="clearwarnings", description="Remove all of a member's warnings: /clearwarnings @user")
+@bot.tree.command(name="clearwarnings", description="Remove all of a member's warnings")
+@app_commands.describe(user="Whose warnings to clear")
 async def clearwarnings(interaction: discord.Interaction, user: discord.User):
     if not await _gate(interaction, "moderate_members"):
         return
@@ -312,7 +327,9 @@ def _modsettings_embed(interaction, cfg, note=None):
     return embed
 
 
-@bot.tree.command(name="modsettings", description="Moderation settings: /modsettings logchannel #c | dm on | reason on | warnaction timeout | warnlimit 3")
+@bot.tree.command(name="modsettings", description="Moderation settings: mod-log, DMs, required reasons, warning limit")
+@app_commands.describe(setting="What to change (status shows them all)", value="The new value, such as #channel, on/off, a number or timeout")
+@app_commands.choices(setting=[app_commands.Choice(name='status', value='status'), app_commands.Choice(name='logchannel', value='logchannel'), app_commands.Choice(name='dm', value='dm'), app_commands.Choice(name='reason', value='reason'), app_commands.Choice(name='warnaction', value='warnaction'), app_commands.Choice(name='warnlimit', value='warnlimit')])
 async def modsettings(interaction: discord.Interaction, setting: str = "status", *, value: str = ""):
     if interaction.is_dm:
         return await _say(interaction, "❌ This command only works in a server.")
