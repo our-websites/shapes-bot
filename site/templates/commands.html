@@ -8,7 +8,7 @@
 <div class="tabs" id="tabs"><button aria-pressed="true" data-c="">All</button>{% for c in cats %}<button aria-pressed="false" data-c="{{ c }}">{{ c }}</button>{% endfor %}</div>
 <div class="grid" id="list">
   {% for c in items %}
-  <div class="card cmd" data-c="{{ c.cat }}" data-s="{{ (c.name ~ ' ' ~ c.description)|lower }}"><h3>/{{ c.name }}</h3><p>{{ c.description }}</p><small>{{ c.usage }}</small><span class="tag">{{ c.cat }}</span></div>
+  <div class="card cmd" data-c="{{ c.cat }}" data-s="{{ (c.name ~ ' ' ~ c.description)|lower }}"><h3>/{{ c.name }}</h3><p>{{ c.description }}</p>{% if c.params %}<small>{{ c.usage }}</small>{% endif %}<span class="tag">{{ c.cat }}</span></div>
   {% endfor %}
 </div>
 <p class="muted" id="none" hidden style="text-align:center;margin-top:30px">No commands match.</p>

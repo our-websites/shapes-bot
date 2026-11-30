@@ -1,0 +1,1 @@
+{% macro icon(s) %}{% if s.icon %}<img class="sicon" src="{{ s.icon }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% else %}<span class="sicon sicon-fb">{{ s.name[:1]|upper }}</span>{% endif %}{% endmacro %}

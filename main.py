@@ -1154,7 +1154,9 @@ def commands_payload():
             cmd_data = {
                 "name": cmd.qualified_name,
                 "description": getattr(cmd, "description", ""),
-                "options": [opt.name for opt in getattr(cmd, "options", [])],
+                "options": [par.name for par in getattr(cmd, "parameters", [])],
+                "params": [{"name": par.name, "required": bool(par.required), "description": par.description or ""}
+                           for par in getattr(cmd, "parameters", [])],
                 "choices": [choice.name for choice in getattr(cmd, "choices", [])],
                 "type": "slash_command"
             }
@@ -1872,7 +1874,8 @@ def leaderboard_rows():
             print(f'{guild.name if guild else "Unknown"} Is Banned From Counting.')
             continue
         if data["enabled"] == True and guild is not None:
-            lb.append({"id": str(server), "serverName": guild.name, "currentnumber": data["number"], "highestnumber": data["highestnumber"]})
+            lb.append({"id": str(server), "serverName": guild.name, "currentnumber": data["number"], "highestnumber": data["highestnumber"],
+                       "icon": str(guild.icon.replace(size=128, format="png").url) if guild.icon else None})
     return sorted(lb, key=lambda r: r["highestnumber"], reverse=True)
 
 

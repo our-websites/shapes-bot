@@ -10,15 +10,15 @@ SITE_DIR = os.path.join(HERE, "site")
 PAGE = 10
 
 CATEGORIES = [
-    ("Moderation", r"^(ban|unban|kick|timeout|untimeout|mute|unmute|warn|warns|warnings|clearwarn|purge|clear|slowmode|lock|unlock|nick|modsettings|modlog|case|softban|massban|lockdown)"),
-    ("Welcome & Roles", r"^(welcome|autorole|role|roles|goodbye|verify|reactionrole)"),
-    ("Counting", r"^(count|counting|leaderboard)"),
-    ("Roblox", r"^(roblox|rbx|robux|rover)"),
-    ("Music & Social", r"^(lastfm|fm|np|nowplaying|spotify|music|profile)"),
-    ("AI", r"^(ai|ask|chat|imagine|gemini|gpt|summar)"),
-    ("Utility", r"^(ping|help|info|server|serverinfo|userinfo|user|avatar|banner|embed|remind|poll|say|snipe|uptime|stats|invite|google|search|translate|calc|emoji|steal|afk|dm|membercount|roleinfo|channelinfo|botinfo)"),
-    ("Fun", r"^(meme|joke|8ball|coin|flip|dice|roll|rps|cat|dog|hug|slap|pat|kiss|ship|rate|fact|quote|trivia|fun|choose)"),
+    ("Moderation", r"^(kick|ban|unban|timeout|untimeout|purge|slowmode|lock|unlock|nick|warn|warnings|clearwarnings|modsettings)\b"),
+    ("Welcome & Roles", r"^(welcome|autorole)\b"),
+    ("Counting", r"^(counting|countingleaderboard)\b"),
+    ("Roblox & Games", r"^(roblox|linkroblox|vortex)\b"),
+    ("Lookups & Social", r"^(lastfm|github|instagram|spookpfp|discorduser|discordavatar|discordbanner)\b"),
+    ("Utility", r"^(ping|help|invite|status|settings|servercount|userinstalls|server|userinfo|roleinfo|membercount|poll|remind|cmdlog)\b"),
+    ("Fun", r"^(roll|coinflip|8ball|choose|calc|cat|dog|fact)\b"),
 ]
+HIDDEN = {"stop", "restart", "getdata", "botlog", "dmlog"}      # bot-owner commands: not for the public list
 FEATURES = [
     ("🛡️", "Moderation", "Ban, kick, timeout and warn with automatic escalation, a mod-log channel and optional required reasons.", ["ban", "timeout", "warn", "modsettings"]),
     ("👋", "Welcomes & goodbyes", "Custom welcome cards with your colour, footer and avatar, plus goodbyes. Catches up on joins it missed while offline.", ["welcome"]),
@@ -59,15 +59,16 @@ def register(m):
         return "Other"
 
     def board():
-        return [{"name": r["serverName"], "current": r["currentnumber"], "highest": r["highestnumber"]} for r in m.leaderboard_rows()] if m.bot_ready else []
+        return [{"name": r["serverName"], "current": r["currentnumber"], "highest": r["highestnumber"], "icon": r.get("icon")} for r in m.leaderboard_rows()] if m.bot_ready else []
 
     def command_list():
         out = []
         for c in m.command_entries():
-            if c.get("type") == "context_menu_command" or str(c.get("description", "")).lower().startswith("bot owners only"):
+            if c.get("type") == "context_menu_command" or c["name"].split()[0] in HIDDEN or str(c.get("description", "")).lower().startswith("bot owners only"):
                 continue
-            opts = " ".join(f"<{o}>" for o in c.get("options", []))
-            out.append({"name": c["name"], "description": c.get("description", ""), "usage": f"/{c['name']} {opts}".strip(), "cat": categorise(c["name"])})
+            params = c.get("params") or [{"name": o, "required": True} for o in c.get("options", [])]
+            opts = " ".join(f"<{o['name']}>" if o.get("required") else f"[{o['name']}]" for o in params)
+            out.append({"name": c["name"], "description": c.get("description", ""), "usage": f"/{c['name']} {opts}".strip(), "cat": categorise(c["name"]), "params": params})
         return sorted(out, key=lambda c: c["name"])
 
     @app.context_processor

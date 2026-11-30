@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% set active = 'home' %}
+{% from "_icon.html" import icon %}
 {% block body %}
 <div class="wrap">
 <section class="hero">
   <span class="eyebrow">Multipurpose Discord bot</span>
-  <h1>Everything your server needs.<br><span class="grad">One bot.</span></h1>
+  <h1>Shapes is Discord's<br>premier <span class="grad">all-in-one</span> bot</h1>
   <p class="sub">Moderation, welcomes, autoroles, Roblox verification, counting, AI and fun, all configurable from slash commands or a full web dashboard.</p>
   <div class="btns">
     <a href="/add" class="btn primary">Add to a server</a>
@@ -46,6 +47,7 @@
   <div class="lb">
     {% for s in top %}
     <div class="lbc reveal"><div class="rank r{{ loop.index }}">{{ loop.index }}</div>
+      {{ icon(s) }}
       <div><div class="n">{{ s.name }}</div><div class="s">Current <b>{{ "{:,}".format(s.current) }}</b> · Best <b>{{ "{:,}".format(s.highest) }}</b></div></div></div>
     {% else %}<p class="muted" style="grid-column:1/-1;text-align:center">No servers are counting yet. Be the first!</p>{% endfor %}
   </div>

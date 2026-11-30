@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% set active = 'counting' %}
 {% block title %}Counting Leaderboard - Shapes{% endblock %}
+{% from "_icon.html" import icon %}
 {% block body %}
 <div class="wrap">
 <div class="page-title"><span class="eyebrow">Counting</span><h1>Counting leaderboard</h1><p>The servers that count the highest.</p></div>
 <section style="padding-top:24px">
 <table class="table"><thead><tr><th>#</th><th>Server</th><th>Current</th><th>Highest</th></tr></thead><tbody>
-{% for s in items %}<tr><td>{{ (page - 1) * 10 + loop.index }}</td><td>{{ s.name }}</td><td class="num">{{ "{:,}".format(s.current) }}</td><td class="num">{{ "{:,}".format(s.highest) }}</td></tr>
+{% for s in items %}<tr><td>{{ (page - 1) * 10 + loop.index }}</td><td><span class="srv">{{ icon(s) }}<span>{{ s.name }}</span></span></td><td class="num">{{ "{:,}".format(s.current) }}</td><td class="num">{{ "{:,}".format(s.highest) }}</td></tr>
 {% else %}<tr><td colspan="4" class="muted" style="text-align:center">No servers are counting yet.</td></tr>{% endfor %}</tbody></table>
 {% include "_pager.html" %}
 </section></div>

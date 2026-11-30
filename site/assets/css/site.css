@@ -76,3 +76,8 @@ footer nav{display:flex;gap:16px;flex-wrap:wrap}footer a{text-decoration:none}fo
 .reveal{opacity:0;transform:translateY(22px);transition:opacity .6s,transform .6s}.reveal.in{opacity:1;transform:none}
 @media(max-width:760px){.menu{display:block}.links{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 20px}.links.open{display:flex}.links a.cta{margin:4px 0 0;text-align:center}.hero{padding-top:56px}}
 @media(prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+.sicon{width:48px;height:48px;border-radius:14px;object-fit:cover;flex:none;background:var(--sunk)}
+.sicon-fb{display:grid;place-items:center;font:700 20px "Poppins",sans-serif;color:var(--muted);background:var(--soft)}
+.srv{display:flex;align-items:center;gap:12px;font-weight:600}.srv .sicon{width:36px;height:36px;border-radius:10px;font-size:16px}
+.lbc .sicon{width:44px;height:44px}
+@media(max-width:520px){.lbc{flex-wrap:wrap}}
