@@ -181,8 +181,8 @@ def register(m):
         w = welcome_module()
         try:
             cfg = w.validate(g, body)
-        except ValueError as e:
-            return jsonify({"error": str(e)}), 400
+        except ValueError:
+            return jsonify({"error": "Invalid welcome configuration."}), 400
         w.save_cfg(g.id, cfg)
         return jsonify({"ok": True})
 
