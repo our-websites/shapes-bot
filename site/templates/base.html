@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}Shapes - Multipurpose Discord Bot{% endblock %}</title>
+  <meta name="description" content="{% block desc %}Shapes is a multipurpose Discord bot: moderation, welcomes, autoroles, counting, Roblox verification, music stats, AI and more.{% endblock %}">
+  <meta property="og:title" content="{{ self.title() }}"><meta property="og:description" content="{{ self.desc() }}">
+  <link rel="icon" type="image/png" href="https://our-websites.github.io/cdn.shapes.lol/shapes/favicon.ico">
+  <meta name="theme-color" content="#050505">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/site.css">
+</head><body>
+<header class="topbar"><div class="bar">
+  <a class="brand" href="/"><img src="https://our-websites.github.io/cdn.shapes.lol/shapes/logo.png" alt="">Shapes</a>
+  <button class="menu" aria-label="Menu" onclick="document.getElementById('nav').classList.toggle('open')">☰</button>
+  <nav class="links" id="nav">
+    <a href="/#features">Features</a>
+    <a href="/commands" {% if active == 'commands' %}class="on"{% endif %}>Commands</a>
+    <a href="/counting" {% if active == 'counting' %}class="on"{% endif %}>Leaderboard</a>
+    <a href="/about" {% if active == 'about' %}class="on"{% endif %}>About</a>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/support">Support</a>
+    <a class="cta" href="/add">Add to Discord</a>
+  </nav>
+</div></header>
+<main>{% block body %}{% endblock %}</main>
+<footer><div class="wrap">
+  <span>&copy; 2026 Made with ❤️ by <a href="https://github.com/our-websites" target="_blank" rel="noopener" style="color:#a5b4fc">Spooky Inc.</a></span>
+  <nav><a href="/commands">Commands</a><a href="/counting">Leaderboard</a><a href="/dashboard">Dashboard</a><a href="/support">Support</a><a href="{{ yapin_url }}">Shapes on Yapin'</a></nav>
+</div></footer>
+<script>
+(function(){var e=document.querySelectorAll('.reveal');if(!('IntersectionObserver'in window)){e.forEach(function(x){x.classList.add('in')});return}
+var o=new IntersectionObserver(function(l){l.forEach(function(i){if(i.isIntersecting){i.target.classList.add('in');o.unobserve(i.target)}})},{threshold:.08});e.forEach(function(x){o.observe(x)});
+document.querySelectorAll('[data-count]').forEach(function(n){var t=+n.dataset.count,s=performance.now();(function f(now){var p=Math.min(1,(now-s)/1100);n.textContent=Math.round(t*(1-Math.pow(1-p,3))).toLocaleString();if(p<1)requestAnimationFrame(f)})(s)})})();
+</script>
+{% block scripts %}{% endblock %}
+</body></html>
