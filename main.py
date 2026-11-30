@@ -696,6 +696,9 @@ def oauth_start(kind):
     if kind == "add":
         args.update(scope="identify bot applications.commands", permissions=BOT_PERMISSIONS)
         args.pop("prompt")
+    elif kind == "adduser":   # user install: the commands follow the person's account into any server, DM or group chat
+        args.update(scope="identify applications.commands", integration_type=1)
+        args.pop("prompt")
     q = urllib.parse.urlencode(args)
     return redirect(f"https://discord.com/oauth2/authorize?{q}")
 
@@ -713,7 +716,7 @@ def admin_login_discord_callback():
     kind = session.pop("oauth_kind", "admin")
 
     def fail(msg):
-        if kind in ("user", "add"):
+        if kind in ("user", "add", "adduser"):
             return redirect("/dashboard?login_error=1")
         return render_template_string(_web_file("login.html"), error=msg, discord_oauth=bool(DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET)), 400
     state = session.pop("oauth_state", None)
@@ -731,7 +734,7 @@ def admin_login_discord_callback():
         return fail("Couldn't reach Discord. Try again in a moment.")
     if not me.get("id"):
         return fail("Discord didn't accept that sign-in. Check DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET and the redirect URI (" + _oauth_redirect_uri() + ").")
-    if kind in ("user", "add"):
+    if kind in ("user", "add", "adduser"):
         avatar = f"https://cdn.discordapp.com/avatars/{me['id']}/{me['avatar']}.png?size=64" if me.get("avatar") else None
         session.clear()
         session["duser"] = {"id": str(me["id"]), "name": me.get("global_name") or me.get("username") or "You", "avatar": avatar}

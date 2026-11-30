@@ -7,10 +7,12 @@
   <h1>Everything your server needs.<br><span class="grad">One bot.</span></h1>
   <p class="sub">Moderation, welcomes, autoroles, Roblox verification, counting, AI and fun, all configurable from slash commands or a full web dashboard.</p>
   <div class="btns">
-    <a href="/add" class="btn primary">Add to Discord</a>
+    <a href="/add" class="btn primary">Add to a server</a>
+    <a href="/add/user" class="btn">Add to your account</a>
     <a href="/dashboard" class="btn">Open dashboard</a>
     <a href="/support" class="btn">Support server</a>
   </div>
+  <p class="note">Account installs work in any server, DM or group chat, even where the bot isn't added.</p>
   <p class="note">Also on Yapin': <a href="{{ yapin_url }}">{{ yapin_url.replace("https://", "") }}</a></p>
   <div class="stats">
     <div class="stat"><b {% if servers is not none %}data-count="{{ servers }}"{% endif %}>{{ "{:,}".format(servers) if servers is not none else "…" }}</b><span>Servers</span></div>
@@ -33,7 +35,7 @@
 <section>
   <div class="head reveal"><span class="eyebrow">Get started</span><h2>Up and running in a minute</h2></div>
   <div class="steps">
-    <div class="step reveal"><h3>Invite Shapes</h3><p>Add the bot to your server with one click. It asks only for what it needs.</p></div>
+    <div class="step reveal"><h3>Invite Shapes</h3><p>Add the bot to a server, or install it to your own account to use it anywhere.</p></div>
     <div class="step reveal"><h3>Open the dashboard</h3><p>Log in with Discord and pick your server to set up welcomes, autoroles, moderation and more.</p></div>
     <div class="step reveal"><h3>Or use slash commands</h3><p>Everything is also available in chat, such as <span class="chip">/welcome</span> <span class="chip">/modsettings</span>.</p></div>
   </div>
@@ -61,6 +63,6 @@
 </section>
 
 <section><div class="banner reveal"><h2>Ready to level up your server?</h2><p>Add Shapes in seconds.</p>
-  <div class="btns"><a href="/add" class="btn primary">Add to Discord</a><a href="/commands" class="btn">Browse commands</a></div></div></section>
+  <div class="btns"><a href="/add" class="btn primary">Add to a server</a><a href="/add/user" class="btn">Add to your account</a><a href="/commands" class="btn">Browse commands</a></div></div></section>
 </div>
 {% endblock %}

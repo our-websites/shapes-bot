@@ -97,6 +97,14 @@ def register(m):
         default = f"https://discord.com/oauth2/authorize?client_id={m.DISCORD_CLIENT_ID or '1447659383755641045'}&scope=bot+applications.commands&permissions={m.BOT_PERMISSIONS}"
         return redirect(os.environ.get("BOT_INVITE_URL", default), 302)
 
+    @app.route("/add/user")
+    def add_user_install():
+        """User install: adds Shapes to the person's own account (works in any server, DM or group chat) and signs them in."""
+        if m.DISCORD_CLIENT_ID and m.DISCORD_CLIENT_SECRET:
+            return m.oauth_start("adduser")
+        cid = m.DISCORD_CLIENT_ID or "1447659383755641045"
+        return redirect(f"https://discord.com/oauth2/authorize?client_id={cid}&scope=applications.commands&integration_type=1", 302)
+
     @app.route("/support")
     def support():
         return redirect(os.environ.get("SUPPORT_URL", "https://discord.gg/tXYZJYnpwd"), 302)
