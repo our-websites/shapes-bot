@@ -94,7 +94,8 @@ async function servers() {
 async function server(sid) {
   shell(`<p class="muted">Loading…</p>`);
   try {
-    const s = await api("GET", "/me/servers/" + sid), c = s.counting, w = s.welcome;
+    const s = await api("GET", "/me/servers/" + sid), c = s.counting, w = s.welcome, mo = s.moderation;
+    const chOpts = (cur) => s.channels.map(x => `<option value="${esc(x.id)}" ${x.id === cur ? "selected" : ""}>#${esc(x.name)}</option>`).join("");
     shell(`${flashHtml()}<p><button class="btn sm" id="back">← Servers</button></p><h1>${esc(s.name)}</h1>
       <div class="card"><div class="name">Counting</div>
         <div class="stats"><div><b>${c.number}</b><span class="muted">current number</span></div><div><b>${c.highest}</b><span class="muted">highest</span></div></div>
@@ -114,14 +115,36 @@ async function server(sid) {
         <p class="muted">Greet new members. Use {user} (mention), {name}, {server}, {count} and {id} in the text.</p>
         <label class="chk"><input type="checkbox" id="wen" ${w.enabled ? "checked" : ""}> Welcoming is on</label>
         <label class="chk"><input type="checkbox" id="wemb" ${w.embed ? "checked" : ""}> Send as an embed</label>
-        <label class="chk"><input type="checkbox" id="wbots" ${w.include_bots ? "checked" : ""}> Welcome bots too</label>
+        <label class="chk"><input type="checkbox" id="wav" ${w.avatar ? "checked" : ""}> Show the member's picture</label>
+        <label class="chk"><input type="checkbox" id="wping" ${w.ping ? "checked" : ""}> Ping the member</label>
+        <label class="chk"><input type="checkbox" id="wbots" ${w.include_bots ? "checked" : ""}> Include bots</label>
         <label class="muted" for="wch">Welcome channel</label><br>
-        <select id="wch"><option value="">No channel</option>${s.channels.map(x => `<option value="${esc(x.id)}" ${x.id === w.channel ? "selected" : ""}>#${esc(x.name)}</option>`).join("")}</select>
+        <select id="wch"><option value="">No channel</option>${chOpts(w.channel)}</select>
         <p><label class="muted" for="wtitle">Embed title</label><input type="text" id="wtitle" maxlength="100" value="${esc(w.title)}"></p>
+        <p><label class="muted" for="wcolor">Embed colour (6 hex digits)</label><input type="text" id="wcolor" maxlength="7" value="${esc(w.color)}"></p>
+        <p><label class="muted" for="wfoot">Embed footer</label><input type="text" id="wfoot" maxlength="200" value="${esc(w.footer)}"></p>
+        <p><label class="muted" for="wdel">Delete the message after (seconds, 0 keeps it)</label><input type="text" id="wdel" inputmode="numeric" value="${esc(String(w.delete_after))}"></p>
         <p><label class="muted" for="wmsg">Channel message</label><textarea id="wmsg" maxlength="1500">${esc(w.message)}</textarea></p>
         <label class="chk"><input type="checkbox" id="wdm" ${w.dm ? "checked" : ""}> Also send a DM</label>
         <p><label class="muted" for="wdmmsg">DM message</label><textarea id="wdmmsg" maxlength="1500">${esc(w.dm_message)}</textarea></p>
+        <hr>
+        <label class="chk"><input type="checkbox" id="lven" ${w.leave ? "checked" : ""}> Post a goodbye when someone leaves</label>
+        <label class="muted" for="lvch">Goodbye channel</label><br>
+        <select id="lvch"><option value="">No channel</option>${chOpts(w.leave_channel)}</select>
+        <p><label class="muted" for="lvmsg">Goodbye message</label><textarea id="lvmsg" maxlength="1500">${esc(w.leave_message)}</textarea></p>
         <p><button class="btn primary" id="wsave">Save</button></p>
+      </div>
+      <div class="card"><div class="name">Moderation</div>
+        <p class="muted">What /kick, /ban, /timeout, /warn and the other moderation commands log, and what repeated warnings lead to.</p>
+        <label class="muted" for="mlog">Mod log channel</label><br>
+        <select id="mlog"><option value="">Off (no log)</option>${chOpts(mo.log_channel)}</select>
+        <label class="chk"><input type="checkbox" id="mdm" ${mo.dm_users ? "checked" : ""}> DM members when they are kicked, banned, timed out or warned</label>
+        <label class="chk"><input type="checkbox" id="mreq" ${mo.require_reason ? "checked" : ""}> Require a reason for kick, ban and timeout</label>
+        <p><label class="muted" for="mact">When a member reaches the warning limit (and every multiple of it)</label><br>
+        <select id="mact">${[["none", "Do nothing"], ["timeout", "Time them out"], ["kick", "Kick them"], ["ban", "Ban them"]].map(([v, t]) => `<option value="${v}" ${v === mo.warn_action ? "selected" : ""}>${t}</option>`).join("")}</select></p>
+        <p><label class="muted" for="mlim">Warning limit (1 to 50)</label><input type="text" id="mlim" inputmode="numeric" value="${mo.warn_threshold}"></p>
+        <p><label class="muted" for="mmin">Timeout length in minutes</label><input type="text" id="mmin" inputmode="numeric" value="${mo.warn_minutes}"></p>
+        <p><button class="btn primary" id="msave">Save</button></p>
       </div>`);
     $("back").onclick = servers;
     if ($("save")) $("save").onclick = async () => {
@@ -140,9 +163,19 @@ async function server(sid) {
     $("wsave").onclick = async () => {
       $("wsave").disabled = true;
       try {
-        await api("POST", `/me/servers/${sid}/welcome`, {enabled: $("wen").checked, embed: $("wemb").checked, include_bots: $("wbots").checked, channel: $("wch").value,
-          title: $("wtitle").value, message: $("wmsg").value, dm: $("wdm").checked, dm_message: $("wdmmsg").value});
+        await api("POST", `/me/servers/${sid}/welcome`, {enabled: $("wen").checked, embed: $("wemb").checked, avatar: $("wav").checked, ping: $("wping").checked, include_bots: $("wbots").checked,
+          channel: $("wch").value, title: $("wtitle").value, color: $("wcolor").value, footer: $("wfoot").value, delete_after: $("wdel").value, message: $("wmsg").value,
+          dm: $("wdm").checked, dm_message: $("wdmmsg").value, leave: $("lven").checked, leave_channel: $("lvch").value, leave_message: $("lvmsg").value});
         note("ok", "Welcome saved.");
+      } catch (e) { note("err", e.message); }
+      server(sid);
+    };
+    $("msave").onclick = async () => {
+      $("msave").disabled = true;
+      try {
+        await api("POST", `/me/servers/${sid}/moderation`, {log_channel: $("mlog").value, dm_users: $("mdm").checked, require_reason: $("mreq").checked,
+          warn_action: $("mact").value, warn_threshold: $("mlim").value, warn_minutes: $("mmin").value});
+        note("ok", "Moderation saved.");
       } catch (e) { note("err", e.message); }
       server(sid);
     };

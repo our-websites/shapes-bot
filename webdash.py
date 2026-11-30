@@ -120,6 +120,12 @@ def register(m):
             abort(503)
         return mod
 
+    def moderation_module():
+        mod = sys.modules.get("cogs.moderation")
+        if mod is None:
+            abort(503)
+        return mod
+
     def assignable_roles(g):
         """Roles the bot is allowed to hand out: not @everyone, not bot-managed, below the bot's own top role."""
         top = g.me.top_role if g.me else None
@@ -136,7 +142,7 @@ def register(m):
         return jsonify({"id": str(g.id), "name": g.name, "icon": icon_of(g), "members": g.member_count or 0, "channels": chans,
                         "roles": assignable_roles(g),
                         "autorole": {"enabled": bool(auto.get("enabled")), "role": str(auto.get("role_id") or "")},
-                        "welcome": welcome_module().get_cfg(g.id),
+                        "welcome": welcome_module().get_cfg(g.id), "moderation": moderation_module().get_modcfg(g.id),
                         "counting": {"enabled": bool(c["enabled"]), "channel": str(c["channel"]) if c["channel"] else "", "number": c["number"],
                                      "highest": c["highestnumber"], "warnings": c["warnings"], "banned": bool(c.get("banned"))}})
 
@@ -155,25 +161,28 @@ def register(m):
         m.autoroleDB.save()
         return jsonify({"ok": True})
 
+    @app.route("/me/servers/<sid>/moderation", methods=["POST"])
+    @need_login
+    def me_moderation(sid):
+        g = managed_guild(sid)
+        mod = moderation_module()
+        try:
+            cfg = mod.validate_modcfg(g, request.get_json(silent=True) or {})
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
+        mod.save_modcfg(g.id, cfg)
+        return jsonify({"ok": True})
+
     @app.route("/me/servers/<sid>/welcome", methods=["POST"])
     @need_login
     def me_welcome(sid):
         g = managed_guild(sid)
         body = request.get_json(silent=True) or {}
         w = welcome_module()
-        cfg = {"enabled": bool(body.get("enabled")), "embed": bool(body.get("embed", True)), "dm": bool(body.get("dm")), "include_bots": bool(body.get("include_bots")),
-               "channel": str(body.get("channel") or ""), "message": str(body.get("message") or "").strip(), "title": str(body.get("title") or "").strip(),
-               "dm_message": str(body.get("dm_message") or "").strip()}
-        if len(cfg["message"]) > 1500 or len(cfg["dm_message"]) > 1500 or len(cfg["title"]) > 100:
-            return jsonify({"error": "The message is too long (1500 characters at most, 100 for the title)."}), 400
-        if cfg["channel"]:
-            ch = g.get_channel(int(cfg["channel"])) if cfg["channel"].isdigit() else None
-            if not isinstance(ch, discord.TextChannel):
-                return jsonify({"error": "Pick a text channel from this server."}), 400
-        if cfg["enabled"] and not (cfg["channel"] or cfg["dm"]):
-            return jsonify({"error": "Pick a welcome channel (or turn on the DM) before switching welcoming on."}), 400
-        if cfg["enabled"] and cfg["channel"] and not cfg["message"]:
-            return jsonify({"error": "Write the welcome message first."}), 400
+        try:
+            cfg = w.validate(g, body)
+        except ValueError as e:
+            return jsonify({"error": str(e)}), 400
         w.save_cfg(g.id, cfg)
         return jsonify({"ok": True})
 
