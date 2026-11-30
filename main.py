@@ -681,12 +681,22 @@ def _oauth_redirect_uri():
     return f"{proto}://{host}/login/discord/callback"
 
 
+# What the bot asks for when it's added: manage roles/channels/nicknames, kick, ban, timeout, audit log, messages, embeds, reactions.
+BOT_PERMISSIONS = os.environ.get("BOT_PERMISSIONS") or str(
+    2 | 4 | 16 | 32 | 64 | 128 | 1024 | 2048 | 8192 | 16384 | 32768 | 65536 | 262144 | 268435456 | 134217728 | 1099511627776)
+
+
 def oauth_start(kind):
-    """Send the person to Discord to sign in. kind: "admin" (bot owners, dashboard) or "user" (anyone, /dashboard)."""
+    """Send the person to Discord. kind: "admin" (bot owners, dashboard), "user" (anyone, /dashboard) or
+    "add" (install the bot on a server and sign in to the dashboard in the same step)."""
     session["oauth_state"] = secrets.token_urlsafe(24)
     session["oauth_kind"] = kind
-    q = urllib.parse.urlencode({"client_id": DISCORD_CLIENT_ID, "response_type": "code", "scope": "identify", "prompt": "none",
-                                "redirect_uri": _oauth_redirect_uri(), "state": session["oauth_state"]})
+    args = {"client_id": DISCORD_CLIENT_ID, "response_type": "code", "scope": "identify", "prompt": "none",
+            "redirect_uri": _oauth_redirect_uri(), "state": session["oauth_state"]}
+    if kind == "add":
+        args.update(scope="identify bot applications.commands", permissions=BOT_PERMISSIONS)
+        args.pop("prompt")
+    q = urllib.parse.urlencode(args)
     return redirect(f"https://discord.com/oauth2/authorize?{q}")
 
 
@@ -703,7 +713,7 @@ def admin_login_discord_callback():
     kind = session.pop("oauth_kind", "admin")
 
     def fail(msg):
-        if kind == "user":
+        if kind in ("user", "add"):
             return redirect("/dashboard?login_error=1")
         return render_template_string(_web_file("login.html"), error=msg, discord_oauth=bool(DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET)), 400
     state = session.pop("oauth_state", None)
@@ -721,7 +731,7 @@ def admin_login_discord_callback():
         return fail("Couldn't reach Discord. Try again in a moment.")
     if not me.get("id"):
         return fail("Discord didn't accept that sign-in. Check DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET and the redirect URI (" + _oauth_redirect_uri() + ").")
-    if kind == "user":
+    if kind in ("user", "add"):
         avatar = f"https://cdn.discordapp.com/avatars/{me['id']}/{me['avatar']}.png?size=64" if me.get("avatar") else None
         session.clear()
         session["duser"] = {"id": str(me["id"]), "name": me.get("global_name") or me.get("username") or "You", "avatar": avatar}

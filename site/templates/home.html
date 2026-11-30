@@ -16,7 +16,7 @@
     <div class="stat"><b {% if servers is not none %}data-count="{{ servers }}"{% endif %}>{{ "{:,}".format(servers) if servers is not none else "…" }}</b><span>Servers</span></div>
     <div class="stat"><b {% if users is not none %}data-count="{{ users }}"{% endif %}>{{ "{:,}".format(users) if users is not none else "…" }}</b><span>Users</span></div>
     <div class="stat"><b data-count="{{ command_count }}">{{ command_count }}</b><span>Commands</span></div>
-    <div class="stat"><b>24/7</b><span>Always on</span></div>
+    <div class="stat"><b>Web</b><span>Dashboard included</span></div>
   </div>
 </section>
 
@@ -56,7 +56,6 @@
     <details><summary>How does counting work?</summary><p>Members count 1, 2, 3… in a channel, taking turns. A wrong number or the same person twice resets the count. Servers compete on the global leaderboard.</p></details>
     <details><summary>Can Shapes welcome new members and give them roles?</summary><p>Yes. Set a welcome message, colour, footer and goodbye, plus autoroles for new members. If the bot was offline when someone joined, it catches up on start.</p></details>
     <details><summary>What moderation tools are included?</summary><p>Ban, kick, timeout, warn with automatic escalation, purge, slowmode, lock and more, with an optional mod-log channel and required reasons.</p></details>
-    <details><summary>Is it free?</summary><p>Yes. Add it, set it up in the dashboard, and join the support server if you need a hand.</p></details>
     <details><summary>Is there a Yapin' version?</summary><p>Yes, Shapes runs on Yapin' too: <a href="{{ yapin_url }}" style="color:#a5b4fc">{{ yapin_url.replace("https://", "") }}</a>.</p></details>
   </div>
 </section>

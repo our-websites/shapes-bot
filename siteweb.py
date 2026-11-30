@@ -91,7 +91,10 @@ def register(m):
 
     @app.route("/add")
     def add_bot():
-        default = f"https://discord.com/oauth2/authorize?client_id={m.DISCORD_CLIENT_ID or '1447659383755641045'}"
+        """Our own OAuth2 flow: adds the bot to a server and signs the person in to the dashboard in one go."""
+        if m.DISCORD_CLIENT_ID and m.DISCORD_CLIENT_SECRET:
+            return m.oauth_start("add")
+        default = f"https://discord.com/oauth2/authorize?client_id={m.DISCORD_CLIENT_ID or '1447659383755641045'}&scope=bot+applications.commands&permissions={m.BOT_PERMISSIONS}"
         return redirect(os.environ.get("BOT_INVITE_URL", default), 302)
 
     @app.route("/support")
