@@ -77,7 +77,8 @@ If it is down, the bot does the Yapin' OAuth2 itself at `/dashboard/oauth/login`
 
 ## When Shapes is added or removed
 
-- **Member welcome:** `/welcome` (or the dashboard's Welcome section) sets a channel message and/or a DM for new members. Placeholders: `{user}` `{name}` `{server}` `{count}` `{id}`. `/welcome test` sends one to you.
+- **Moderation settings:** `/modsettings logchannel|dm|reason|warnaction|warnlimit|warnminutes` (or the dashboard's Moderation section): a mod-log channel, DMs to members, required reasons, and an automatic timeout, kick or ban at a warning limit.
+- **Member welcome:** `/welcome` (or the dashboard's Welcome section) sets a channel message and/or a DM for new members. Placeholders: `{user}` `{name}` `{server}` `{count}` `{id}`. Also: embed colour and footer, the member's picture, pinging, and a goodbye message when someone leaves (`/welcome color|footer|avatar|ping|leave|leavechannel|leavemessage`). `/welcome test` sends one to you.
 - **Start-up catch-up:** `cogs/catchup.py` saves a "last running" time every 2 minutes (and on every live join). After a restart it gives the autorole, sends the welcome and runs Roblox auto-verify for anyone who joined while the bot was down (up to 7 days back, 6 hours when unknown). The Roblox scheduler also checks overdue syncs right after start.
 - **API address:** `SHAPES_API_URL` is cleaned up (a pasted `BOT_URL=` prefix is ignored) and, if the first address fails (no connection, 403, 5xx), the bot retries `SHAPES_API_FALLBACK_URL` (default `https://api.shapes-yapper.oriaxen.com`).
 - **Welcome:** the first time Shapes joins a server it posts a short welcome in the first channel it can write to and DMs the owner. It never welcomes the same server twice.
