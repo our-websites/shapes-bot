@@ -92,6 +92,11 @@ def register(m):
 
     @app.route("/add")
     def add_bot():
+        """One place to start: add Shapes to a server, or install it to your own account."""
+        return render_template("add.html")
+
+    @app.route("/add/server")
+    def add_server_install():
         """Our own OAuth2 flow: adds the bot to a server and signs the person in to the dashboard in one go."""
         if m.DISCORD_CLIENT_ID and m.DISCORD_CLIENT_SECRET:
             return m.oauth_start("add")

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% set active = 'add' %}
+{% block title %}Add Shapes - Shapes{% endblock %}
+{% block desc %}Add Shapes to a Discord server, or install it to your own account.{% endblock %}
+{% block body %}
+<div class="wrap">
+<div class="page-title"><span class="eyebrow">Add Shapes</span><h1>How do you want to <span class="grad">use Shapes</span>?</h1>
+<p>Pick one. You can always do the other later, and both sign you in to the dashboard.</p></div>
+<section style="padding-top:24px"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+  <a class="card reveal choice" href="/add/server">
+    <div class="ic">🏠</div><h3>Add to a server</h3>
+    <p>Install Shapes in a server you manage so everyone there gets moderation, welcomes, autoroles, counting and more.</p>
+    <ul class="pts"><li>You pick the server on the next screen</li><li>Needs the Manage Server permission</li><li>Configure it in the dashboard</li></ul>
+    <span class="btn primary">Add to a server</span>
+  </a>
+  <a class="card reveal choice" href="/add/user">
+    <div class="ic">👤</div><h3>Add to your account</h3>
+    <p>Install Shapes to yourself and use its commands anywhere: any server, DMs and group chats, even where the bot isn't added.</p>
+    <ul class="pts"><li>Works in servers without the bot</li><li>No server permissions needed</li><li>Only you can use your install</li></ul>
+    <span class="btn">Add to your account</span>
+  </a>
+</div></section></div>
+{% endblock %}

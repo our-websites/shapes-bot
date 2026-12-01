@@ -81,3 +81,7 @@ footer nav{display:flex;gap:16px;flex-wrap:wrap}footer a{text-decoration:none}fo
 .srv{display:flex;align-items:center;gap:12px;font-weight:600}.srv .sicon{width:36px;height:36px;border-radius:10px;font-size:16px}
 .lbc .sicon{width:44px;height:44px}
 @media(max-width:520px){.lbc{flex-wrap:wrap}}
+.choice{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:inherit}
+.choice p{flex:0}.choice .btn{margin-top:auto;justify-content:center}
+.pts{list-style:none;margin:12px 0 22px;padding:0;color:var(--muted);font-size:14.5px;display:grid;gap:6px}
+.pts li:before{content:"✓";color:var(--ok);margin-right:8px;font-weight:700}
