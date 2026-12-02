@@ -13,6 +13,7 @@
   a { color:inherit; }
   header { display:flex; align-items:center; gap:12px; padding:14px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
   header .brand { font-weight:700; text-decoration:none; margin-right:auto; }
+  a.spook{color:var(--muted,#9b9b9f);text-decoration:none;font-size:13px;border:1px solid var(--line,#2a2a2e);border-radius:8px;padding:4px 10px;white-space:nowrap}a.spook:hover{color:var(--text,#fff);border-color:var(--accent,#6366f1)}
   header .who { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:14px; }
   header img { width:24px; height:24px; border-radius:50%; }
   main { max-width:860px; margin:0 auto; padding:20px 16px 48px; }
@@ -48,6 +49,7 @@
 <body>
 <header>
   <a class="brand" href="/">Shapes</a>
+  <a class="spook" href="https://spook.oriaxen.com" target="_blank" rel="noopener">Spook ↗</a>
   <div class="who" id="who"></div>
 </header>
 <main id="app"></main>
@@ -122,7 +124,7 @@ async function server(sid) {
         <select id="wch"><option value="">No channel</option>${chOpts(w.channel)}</select>
         <p><label class="muted" for="wtitle">Embed title</label><input type="text" id="wtitle" maxlength="100" value="${esc(w.title)}"></p>
         <p><label class="muted" for="wcolor">Embed colour (6 hex digits)</label><input type="text" id="wcolor" maxlength="7" value="${esc(w.color)}"></p>
-        <p><label class="muted" for="wfoot">Embed footer</label><input type="text" id="wfoot" maxlength="200" value="${esc(w.footer)}"></p>
+        <p><label class="muted" for="wfoot">Footer (variables work: {name} {server} {count} {user} {id})</label><input type="text" id="wfoot" maxlength="200" value="${esc(w.footer)}"></p>
         <p><label class="muted" for="wdel">Delete the message after (seconds, 0 keeps it)</label><input type="text" id="wdel" inputmode="numeric" value="${esc(String(w.delete_after))}"></p>
         <p><label class="muted" for="wmsg">Channel message</label><textarea id="wmsg" maxlength="1500">${esc(w.message)}</textarea></p>
         <label class="chk"><input type="checkbox" id="wdm" ${w.dm ? "checked" : ""}> Also send a DM</label>

@@ -79,18 +79,19 @@ def validate(guild, v):
     return out
 
 
-def render(text, member):
-    """{user} mentions them, {name} is their name, {server} the server's name, {count} the member number, {id} their id."""
-    return (str(text).replace("{user}", member.mention).replace("{name}", member.display_name).replace("{server}", member.guild.name)
+def render(text, member, plain=False):
+    """{user} mentions them, {name} is their name, {server} the server's name, {count} the member number, {id} their id.
+    plain=True (embed titles and footers can't show a mention) writes the name where {user} is."""
+    return (str(text).replace("{user}", member.display_name if plain else member.mention).replace("{name}", member.display_name).replace("{server}", member.guild.name)
             .replace("{count}", str(member.guild.member_count)).replace("{id}", str(member.id)))
 
 
 def _embed(cfg, member, text, title=""):
     embed = discord.Embed(description=text, color=int(cfg["color"], 16))
     if title:
-        embed.title = title[:256]
+        embed.title = render(title, member, plain=True)[:256]
     if cfg["footer"]:
-        embed.set_footer(text=cfg["footer"])
+        embed.set_footer(text=render(cfg["footer"], member, plain=True)[:2048])
     if cfg["avatar"]:
         embed.set_thumbnail(url=member.display_avatar.url)
     return embed
@@ -111,7 +112,7 @@ async def send_welcome(member, force=False):
             mentions = discord.AllowedMentions(users=[member])
             if cfg["embed"]:
                 await channel.send(content=member.mention if cfg["ping"] else None, allowed_mentions=mentions, delete_after=delay,
-                                   embed=_embed(cfg, member, render(cfg["message"], member), render(cfg["title"], member) if cfg["title"] else ""))
+                                   embed=_embed(cfg, member, render(cfg["message"], member), cfg["title"] if cfg["title"] else ""))
             else:
                 await channel.send(render(cfg["message"], member), allowed_mentions=mentions if cfg["ping"] else discord.AllowedMentions.none(), delete_after=delay)
             sent.append("channel")
@@ -119,7 +120,11 @@ async def send_welcome(member, force=False):
             print(f"[welcome] couldn't post in #{channel.name}: {e}")
     if cfg["dm"] and cfg["dm_message"] and not member.bot:
         try:
-            await member.send(render(cfg["dm_message"], member))
+            text = render(cfg["dm_message"], member)
+            if cfg["embed"]:       # the same look as the channel message, footer included ({user} {name} {server} {count} {id} work there too)
+                await member.send(embed=_embed(cfg, member, text))
+            else:
+                await member.send(text + (f"\n-# {render(cfg['footer'], member, plain=True)}" if cfg["footer"] else ""))
             sent.append("dm")
         except discord.HTTPException as e:
             print(f"[welcome] couldn't DM {member.id}: {e}")
@@ -225,7 +230,7 @@ class WelcomeCog(commands.Cog, name="Welcome"):
         await self._save(interaction, cfg, "Saved.")
 
     @welcome.command(name="appearance", description="The embed's colour and footer")
-    @app_commands.describe(color="6 hex digits, like 5865F2", footer="Small text at the bottom of the embed (empty text clears it)")
+    @app_commands.describe(color="6 hex digits, like 5865F2", footer="Small text at the bottom, variables like {name} {server} {count} work (empty text clears it)")
     @app_commands.checks.has_permissions(manage_guild=True)
     async def appearance(self, interaction: discord.Interaction, color: str = None, footer: app_commands.Range[str, 0, 200] = None):
         cfg = get_cfg(interaction.guild_id)
