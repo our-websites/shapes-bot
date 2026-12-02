@@ -15,6 +15,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -28,6 +29,28 @@ from flask import Response, abort, jsonify, redirect, render_template, request, 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE_DIR = os.path.join(HERE, "site")
 PAGE = 10
+
+CATEGORIES = [
+    ("Moderation", r"^(kick|ban|unban|timeout|untimeout|purge|slowmode|lock|unlock|nick|warn|warnings|clearwarnings|modsettings|automod)$"),
+    ("Welcome & Roles", r"^(welcome|autorole)$"),
+    ("Counting", r"^(counting|countingleaderboard)$"),
+    ("Roblox & Games", r"^(roblox\w*|linkroblox|robloxpanel|robloxverify|robloxinfo|yapin2roblox|roblox2yapin|asset|badge|badges|bundle|groupinfo|iteminfo|limiteds|outfits|placeinfo|recentbadges|britishuser|vortex\w*|sync)$"),
+    ("Lookups & Social", r"^(lastfm|github|instagram|spookpfp|yapinuser|yapinavatar|yapinbanner|avatar|search)$"),
+    ("AI", r"^(ai|clearai)$"),
+    ("Utility", r"^(ping|help|invite|status|settings|servercount|userinstalls|serverinfo|userinfo|roleinfo|membercount|poll|remind|cmdlog|partner)$"),
+    ("Fun", r"^(roll|coinflip|8ball|choose|calc|cat|dog|fact)$"),
+]
+HIDDEN = {"stop", "restart", "getdata", "botlog"}      # bot-owner commands: not for the public list
+FEATURES = [
+    ("🛡️", "Moderation", "Ban, kick, timeout and warn with automatic escalation, a mod-log channel and optional required reasons.", ["ban", "timeout", "warn", "modsettings"]),
+    ("🚨", "Automod", "Catch spam, links and more before they spread, with rules you tune per server.", ["automod"]),
+    ("👋", "Welcomes & goodbyes", "Custom welcome messages with your colour, footer and avatar, plus goodbyes. Catches up on joins it missed while offline.", ["welcome"]),
+    ("🎭", "Autoroles", "Give new members roles automatically, and re-check on startup so nobody is left out after downtime.", ["autorole"]),
+    ("🧩", "Roblox verification", "Link Roblox accounts, auto-verify members and hand out roles, from the dashboard or with a panel.", ["robloxverify", "robloxpanel"]),
+    ("🔢", "Counting game", "Count together in a channel and climb the global leaderboard with your community.", ["counting"]),
+    ("🤖", "AI & fun", "Ask questions, play games and keep chat lively with a growing set of fun commands.", ["ai", "8ball"]),
+    ("📊", "Web dashboard", "Configure everything from your browser with cards for every setting. No commands needed.", []),
+]
 
 
 def register(m):
@@ -46,16 +69,30 @@ def register(m):
         return len(m.cached("servers", 15, bot.servers)), m.cached("total_members", 30, m.total_members)
 
     def leaderboard():
-        return [{"name": r["name"], "current": r["current"], "highest": r["highest"]} for r in m.leaderboard_rows()] if m.bot_ready else []
+        return [{"name": r["name"], "current": r["current"], "highest": r["highest"], "icon": r.get("icon")} for r in m.leaderboard_rows()] if m.bot_ready else []
 
     def commands():
         """The command list: it only changes when the bot restarts, so it is built once per five minutes at most."""
-        return m.cached("commands", 300, lambda: [{"name": n, "description": s.description, "usage": s.usage} for n, s in sorted(m.tree.commands.items())])
+        def build():
+            out = []
+            for n, s in sorted(m.tree.commands.items()):
+                if n in HIDDEN or s.description.lower().startswith("bot owners only"):
+                    continue
+                cat = next((label for label, rx in CATEGORIES if re.match(rx, n)), "Other")
+                out.append({"name": n, "description": s.description, "usage": s.usage if s.params else "", "cat": cat, "params": [p.name for p in s.params]})
+            return out
+        return m.cached("commands", 300, build)
 
     def paged(items):
         pages = max(1, -(-len(items) // PAGE))
         page = min(max(request.args.get("page", 1, type=int), 1), pages)
         return items[(page - 1) * PAGE: page * PAGE], page, pages
+
+    discord_url = os.environ.get("DISCORD_SITE_URL", "https://shapes.oriaxen.com").strip().rstrip("/")      # the Discord version's website (set it empty to hide the links)
+
+    @app.context_processor
+    def _site_ctx():
+        return {"discord_url": discord_url, "activities_on": getattr(m, "ACTIVITIES_ENABLED", False)}
 
     @app.route("/assets/<path:name>")
     def site_assets(name):
@@ -65,7 +102,9 @@ def register(m):
     @m.rate_limited(120, 60)
     def home():
         servers, users = stats()
-        return render_template("home.html", users=users, servers=servers, top=leaderboard()[:3])
+        return render_template("home.html", users=users, servers=servers, top=leaderboard()[:3], command_count=len(commands()),
+                               features=[{"icon": i, "title": t, "text": x, "cmds": c} for i, t, x, c in FEATURES],
+                               partners=(m.partner_cards()[:6] if m.bot_ready else []))
 
     @app.route("/about")
     @m.rate_limited(120, 60)
@@ -103,8 +142,9 @@ def register(m):
     def send_commands():
         """A web page for browsers; the JSON the old site read for anything else (so existing callers keep working)."""
         if "text/html" in request.headers.get("Accept", "") and request.args.get("format") != "json":
-            items, page, pages = paged(commands())
-            return render_template("commands.html", items=items, page=page, pages=pages)
+            items = commands()
+            cats = [c for c in [label for label, _ in CATEGORIES] + ["Other"] if any(i["cat"] == c for i in items)]
+            return render_template("commands.html", items=items, total=len(items), cats=cats)
         out = {c["name"]: {"name": c["name"], "description": c["description"], "usage": c["usage"],
                            "options": [p.name for p in m.tree.commands[c["name"]].params], "type": "slash_command"} for c in commands()}
         return jsonify({"Commands": out, "success": True}), 200
