@@ -2606,9 +2606,10 @@ def _vwelcome(v):
     return out
 
 
-def render_welcome(text, uid, name, server_name, count):
-    """{user} mentions them, {name} is their name, {server} the server's name, {count} the member number."""
-    return (str(text).replace("{user}", f"<@{uid}>").replace("{name}", str(name)).replace("{server}", str(server_name))
+def render_welcome(text, uid, name, server_name, count, plain=False):
+    """{user} mentions them, {name} is their name, {server} the server's name, {count} the member number.
+    plain=True (embed titles and footers can't show a mention) writes the name where {user} is."""
+    return (str(text).replace("{user}", str(name) if plain else f"<@{uid}>").replace("{name}", str(name)).replace("{server}", str(server_name))
             .replace("{count}", str(count or "?")).replace("{id}", str(uid)))
 
 
@@ -2620,12 +2621,15 @@ def _server_facts(sid):
         return "the server", None
 
 
-def _welcome_embed(cfg, user, text, title_text):
+def _welcome_embed(cfg, user, text, title_text, server_name="the server", count=None):
+    """The embed for a welcome, a goodbye or a welcome DM. The title and the footer take the same variables as the text."""
+    def fill(t):
+        return render_welcome(t, user.id, user.display_name, server_name, count, plain=True)
     emb = {"description": text, "color": int(cfg["color"], 16)}
     if title_text:
-        emb["title"] = title_text[:256]
+        emb["title"] = fill(title_text)[:256]
     if cfg["footer"]:
-        emb["footer"] = {"text": cfg["footer"]}
+        emb["footer"] = {"text": fill(cfg["footer"])[:2048]}
     if cfg["avatar"] and getattr(user, "avatar_url", None):
         emb["thumbnail"] = {"url": user.avatar_url}
     return emb
@@ -2647,8 +2651,7 @@ def send_welcome(sid, uid, force=False):
         try:
             ping = f"<@{uid}>" if cfg["ping"] else ""
             if cfg["embed"]:
-                title = render_welcome(cfg["title"], uid, user.display_name, server_name, count) if cfg["title"] else ""
-                bot.send(cfg["channel"], ping, embeds=[_welcome_embed(cfg, user, text, title)])
+                bot.send(cfg["channel"], ping, embeds=[_welcome_embed(cfg, user, text, cfg["title"], server_name, count)])
             else:
                 bot.send(cfg["channel"], text)
             sent.append("channel")
@@ -2656,7 +2659,12 @@ def send_welcome(sid, uid, force=False):
             print(f"[welcome] couldn't post in {cfg['channel']}: {type(e).__name__}: {e}")
     if cfg["dm"] and cfg["dm_message"]:
         try:
-            bot.send(bot.dm(uid), render_welcome(cfg["dm_message"], uid, user.display_name, server_name, count))
+            text = render_welcome(cfg["dm_message"], uid, user.display_name, server_name, count)
+            if cfg["embed"]:       # the same look as the channel message, footer included
+                bot.send(bot.dm(uid), "", embeds=[_welcome_embed(cfg, user, text, "", server_name, count)])
+            else:
+                foot = render_welcome(cfg["footer"], uid, user.display_name, server_name, count, plain=True) if cfg["footer"] else ""
+                bot.send(bot.dm(uid), text + (f"\n_{foot}_" if foot else ""))
             sent.append("dm")
         except Exception as e:
             print(f"[welcome] couldn't DM {uid}: {type(e).__name__}: {e}")
@@ -2675,7 +2683,7 @@ def send_leave(sid, uid, force=False):
     text = render_welcome(cfg["leave_message"], uid, user.display_name, server_name, count).replace(f"<@{uid}>", f"**{user.display_name}**")
     try:
         if cfg["embed"]:
-            bot.send(cfg["leave_channel"], "", embeds=[_welcome_embed(cfg, user, text, "")])
+            bot.send(cfg["leave_channel"], "", embeds=[_welcome_embed(cfg, user, text, "", server_name, count)])
         else:
             bot.send(cfg["leave_channel"], text)
         return "channel"
@@ -4532,13 +4540,14 @@ def _public(ttl, limit=60):
 def leaderboard_rows():
     """Counting leaderboard rows, best first. Cached for 30 seconds: it reads every server's counting record."""
     def build():
-        names = {str(s.get("id")): s.get("name") for s in cached("servers", 15, bot.servers)}
+        found = {str(s.get("id")): s for s in cached("servers", 15, bot.servers)}
+        names = {sid: s.get("name") for sid, s in found.items()}
         rows = []
         for sid in countingDB.all():
             data = countingDB.get(sid) or {}
             if data.get("banned") or not data.get("enabled") or sid not in names:
                 continue
-            rows.append({"id": sid, "name": names[sid], "current": int(data.get("number", 0)), "highest": int(data.get("highestnumber", 0))})
+            rows.append({"id": sid, "name": names[sid], "current": int(data.get("number", 0)), "highest": int(data.get("highestnumber", 0)), "icon": _icon_of(found[sid])})
         return sorted(rows, key=lambda r: r["highest"], reverse=True)
     return cached("leaderboard", 30, build)
 

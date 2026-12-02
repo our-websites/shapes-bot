@@ -15,6 +15,7 @@
   a { color: var(--accent); }
   header { display:flex; align-items:center; gap:12px; padding:12px 20px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:5; }
   header .brand { font-weight:650; letter-spacing:-.01em; text-decoration:none; color:inherit; }
+  a.spook{color:var(--muted,#9b9b9f);text-decoration:none;font-size:13px;border:1px solid var(--line,#2a2a2e);border-radius:8px;padding:4px 10px;white-space:nowrap}a.spook:hover{color:var(--text,#fff);border-color:var(--accent,#6366f1)}
   header .grow { flex:1; }
   .me { display:flex; align-items:center; gap:8px; font-size:14px; }
   .avatar { width:28px; height:28px; border-radius:50%; background:var(--line); object-fit:cover; }
@@ -128,7 +129,7 @@
 <body>
 <header>
   <a class="brand" href="/"><img src="https://our-websites.github.io/cdn.shapes.lol/shapes/logo.png" alt="">Shapes</a><span class="badge">Dashboard</span><span class="grow"></span>
-  <div class="links"><a href="/commands">Commands</a><a href="/counting/leaderboard/">Leaderboard</a></div>
+  <div class="links"><a href="/commands">Commands</a><a href="/counting/leaderboard/">Leaderboard</a><a class="spook" href="https://spook.oriaxen.com" target="_blank" rel="noopener">Spook ↗</a></div>
   <div class="me" id="me"></div>
 </header>
 <div id="app"></div>
@@ -390,7 +391,7 @@ function welcome() {
     [pgL, pg] = check('Ping the member', w.ping), [dmL, dm] = check('Also send a DM', w.dm), [bL, bots] = check('Include bots', w.include_bots),
     [lvL, lv] = check('Post a goodbye when someone leaves', w.leave);
   const chan = select(chans(), w.channel, 'No channel'), lchan = select(chans(), w.leave_channel, 'No channel');
-  const title = h('input', { value: w.title || '', placeholder: 'Embed title' }), footer = h('input', { value: w.footer || '', placeholder: 'Embed footer (optional)' });
+  const title = h('input', { value: w.title || '', placeholder: 'Embed title' }), footer = h('input', { value: w.footer || '', placeholder: 'Footer, e.g. Member #{count} of {server}' });
   const color = h('input', { value: w.color || '6366F1', placeholder: '6366F1', maxlength: '7' });
   const msg = h('textarea', {}, w.message || ''), dmMsg = h('textarea', {}, w.dm_message || ''), lMsg = h('textarea', {}, w.leave_message || '');
   const sv = h('button', { class: 'primary' }, 'Save welcome'), st = h('div', { class: 'status' });
@@ -399,7 +400,7 @@ function welcome() {
     leave: lv.checked, leave_channel: lchan.value, leave_message: lMsg.value }); detail = null; });
   return [...head('Welcome', 'Greet people when they join and say goodbye when they leave. Use {user} (mention), {name}, {server}, {count} and {id} in the text. Members who joined while the bot was offline are welcomed when it starts again.'),
     panel('Welcome', null, h('div', { class: 'row' }, enL, embL, avL, pgL, bL), h('div', { class: 'row' }, field('Channel', chan), field('Embed title', title)),
-      h('div', { class: 'row' }, field('Embed colour (hex)', color), field('Embed footer', footer)), field('Channel message', msg, 'row'), h('div', { class: 'row' }, dmL), field('DM message', dmMsg, 'row')),
+      h('div', { class: 'row' }, field('Embed colour (hex)', color), field('Footer ({name} {server} {count} {user} {id} work)', footer)), field('Channel message', msg, 'row'), h('div', { class: 'row' }, dmL), field('DM message', dmMsg, 'row')),
     panel('Goodbye', null, h('div', { class: 'row' }, lvL), h('div', { class: 'row' }, field('Goodbye channel', lchan)), field('Goodbye message', lMsg, 'row'), h('div', { class: 'row' }, sv, st))];
 }
 

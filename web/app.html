@@ -22,6 +22,7 @@
   .muted { color: var(--muted); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
+  a.spook{color:var(--muted,#9b9b9f);text-decoration:none;font-size:13px;border:1px solid var(--line,#2a2a2e);border-radius:8px;padding:4px 10px;white-space:nowrap}a.spook:hover{color:var(--text,#fff);border-color:var(--accent,#6366f1)}
   header { display: flex; align-items: center; gap: 16px; padding: 0 16px; height: 52px; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
   .brand { display: flex; align-items: center; gap: 9px; font-weight: 650; letter-spacing: -.01em; }
   .mark { width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-size: 13px; font-weight: 700; overflow: hidden; flex: none; }
@@ -194,6 +195,7 @@
     <button role="tab" data-view="status" aria-selected="false">Status</button>
   </nav>
   <div class="spacer"></div>
+  <a class="spook" href="https://spook.oriaxen.com" target="_blank" rel="noopener">Spook ↗</a>
   <div class="meta"><span id="stats"></span><span id="build"></span><!--SIGNOUT--></div>
 </header>
 
