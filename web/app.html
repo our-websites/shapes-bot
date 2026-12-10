@@ -178,6 +178,53 @@
     .rec textarea { width: calc(100% - 20px); margin: 8px 10px; }
     .scroll { max-height: 260px; }
   }
+
+  /* ---- polish (v2) ---- */
+  ::selection { background: rgba(99,102,241,.45); }
+  body { background: radial-gradient(900px 380px at 50% -140px, rgba(99,102,241,.16), transparent 70%), var(--bg); background-attachment: fixed; }
+  header { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); background: rgba(13,13,15,.85); padding-top: env(safe-area-inset-top); }
+  nav button, .tabs button, .seg button, .row, .btn { transition: background .15s, color .15s, border-color .15s, filter .15s, transform .1s; }
+  .btn:active { transform: translateY(1px); }
+  .btn { background: linear-gradient(135deg, #6366f1, #4f46e5); box-shadow: 0 4px 14px rgba(99,102,241,.22); }
+  .btn.ghost, .btn.danger { background: none; box-shadow: none; }
+  .btn.ghost:hover { border-color: rgba(99,102,241,.6); }
+  .btn.danger:hover { background: rgba(242,135,127,.12); }
+  .card { box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 8px 24px rgba(0,0,0,.25); }
+  .card > h2 { background: linear-gradient(180deg, rgba(255,255,255,.025), transparent); }
+  .row[aria-current="true"] { box-shadow: inset 3px 0 var(--accent); }
+  input[type=text], input[type=url], input[type=number], input[type=search], select, textarea { transition: border-color .15s, box-shadow .15s; }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(99,102,241,.18); outline: none; }
+  .empty { padding: 36px 18px; }
+  tbody tr:hover td { background: rgba(255,255,255,.02); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 16px; }
+  .tile { background: var(--sunk); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .tile b { display: block; font: 700 24px "Poppins", sans-serif; letter-spacing: -.02em; }
+  .tile span { color: var(--muted); font-size: 12.5px; }
+  .ov-title { padding: 4px 18px 0; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .ov-hint { padding: 0 18px 16px; }
+  .detail-head .btn.ghost { padding: 4px 10px; font-size: 12.5px; }
+  .count { background: var(--sunk); border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+  nav::-webkit-scrollbar, .tabs::-webkit-scrollbar { height: 6px; }
+  @media (max-width: 860px) {
+    nav { flex-wrap: nowrap; overflow-x: auto; width: 100%; margin-left: 0; order: 5; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+    nav button { white-space: nowrap; flex: none; }
+    .tabs { margin-left: 0; width: 100%; overflow-x: auto; flex-wrap: nowrap; }
+    .tabs button { white-space: nowrap; flex: none; }
+    .msgs { max-height: 55vh; max-height: 55dvh; }
+    .scroll { max-height: 260px; }
+    .spacer { display: none; } a.spook { margin-left: auto; }
+    main { padding: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    .form { max-width: none; }
+    .tbl table { min-width: 560px; }
+  }
+  @media (pointer: coarse) {
+    nav button, .tabs button, .seg button, .row, .btn { min-height: 44px; }
+    input[type=text], input[type=url], input[type=number], input[type=search], select, textarea { font-size: 16px; }
+  }
+  header { height: auto; min-height: 52px; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; row-gap: 2px; }
+  .meta { white-space: nowrap; } nav button { white-space: nowrap; }
+  @media (max-width: 1180px) { .meta { display: none; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 </head>
 <body>
@@ -394,6 +441,8 @@ async function loadOverview() {
   $('#serverlist').innerHTML = servers.length ? servers.map(s =>
     `<button class="row" data-id="${esc(s.id)}">${avatar(s.icon, s.name, 'sq')}<span class="name">${esc(s.name)}</span><span class="count" title="${s.people ?? '?'} people · ${s.bots ?? '?'} bots">${s.member_count ?? ''}</span></button>`).join('')
     : '<div class="empty">The bot is not in any server yet.</div>';
+  if (S) $$('#serverlist .row').forEach(r => r.setAttribute('aria-current', r.dataset.id === S.id));
+  applyServerFilter(); lastOverview = d; showOverview();
 }
 $('#serverlist').onclick = e => { const r = e.target.closest('.row'); if (r) openServer(r.dataset.id); };
 
@@ -811,6 +860,50 @@ async function loadStatus() {
   } catch (e) { pane.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 $('#strefresh').onclick = loadStatus;
+
+/* ---------- extras: filter, overview, copy id, remembered tab, shortcuts ---------- */
+const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+const phone = () => matchMedia('(max-width: 860px)').matches;
+{ const list = $('#serverlist'), bar = document.createElement('div');
+  bar.className = 'toolbar'; bar.innerHTML = '<input type="search" id="srvsearch" placeholder="Filter servers (press / )" autocomplete="off" aria-label="Filter servers">';
+  list.parentNode.insertBefore(bar, list);
+  $('#srvsearch').oninput = applyServerFilter; }
+function applyServerFilter() {
+  const q = ($('#srvsearch').value || '').trim().toLowerCase(); let shown = 0;
+  $$('#serverlist .row').forEach(r => { const hit = !q || r.textContent.toLowerCase().includes(q) || String(r.dataset.id).toLowerCase().includes(q); r.hidden = !hit; shown += hit ? 1 : 0; });
+  let none = $('#srvnone');
+  if (q && !shown) { if (!none) { none = document.createElement('div'); none.id = 'srvnone'; none.className = 'empty'; $('#serverlist').append(none); } none.textContent = 'No server matches “' + $('#srvsearch').value.trim() + '”.'; }
+  else if (none) none.remove();
+}
+function overviewHTML(d) {
+  const sv = d.servers || [], people = sv.reduce((n, s) => n + (+s.people || +s.member_count || 0), 0), up = d.uptime_seconds || 0;
+  const top = sv.slice().sort((a, b) => (b.member_count || 0) - (a.member_count || 0)).slice(0, 5);
+  const t = (n, l) => `<div class="tile"><b>${esc(n)}</b><span>${esc(l)}</span></div>`;
+  const upText = Math.floor(up / 86400) ? Math.floor(up / 86400) + 'd ' + Math.floor(up % 86400 / 3600) + 'h' : Math.floor(up / 3600) + 'h ' + Math.floor(up % 3600 / 60) + 'm';
+  return `<h2>Overview</h2><div class="tiles">${t(sv.length.toLocaleString(), 'Servers')}${t(people.toLocaleString(), 'People reached')}${t((d.commands || []).length.toLocaleString(), 'Commands')}${t(upText, 'Uptime')}</div>
+    ${top.length ? `<div class="ov-title">Biggest servers</div><div>${top.map(s => `<button class="row" data-open="${esc(s.id)}">${avatar(s.icon, s.name, 'sq')}<span class="name">${esc(s.name)}</span><span class="count">${s.member_count ?? ''}</span></button>`).join('')}</div>` : ''}
+    <div class="ov-hint muted" style="padding-top:12px">Pick a server on the left to read channels, manage members and roles, or set up automod.</div>`;
+}
+let lastOverview = null;
+function showOverview() { if (!S && lastOverview) $('#serverpane').innerHTML = overviewHTML(lastOverview); }
+$('#serverpane').addEventListener('click', e => { const b = e.target.closest('[data-open]'); if (b) openServer(b.dataset.open); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-copy]'); if (!b) return;
+  const text = b.dataset.copy, done = () => { const old = b.textContent; b.textContent = 'Copied'; setTimeout(() => { b.textContent = old; }, 1200); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => {});
+  else { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); try { document.execCommand('copy'); done(); } catch (x) {} t.remove(); }
+});
+function hook(name, pane) {
+  const orig = window[name]; if (typeof orig !== 'function') return;
+  window[name] = function (...a) { const r = orig.apply(this, a); const after = () => { if (name === 'openServer') { const h = $('#serverpane .detail-head'); if (h && !h.querySelector('[data-copy]')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost'; b.dataset.copy = a[0]; b.title = 'Copy the server ID'; b.textContent = 'Copy ID'; h.insertBefore(b, h.querySelector('.tabs')); } } if (phone()) $(pane).scrollIntoView({ behavior: 'smooth', block: 'start' }); }; Promise.resolve(r).then(after, after); return r; };
+}
+hook('openServer', '#serverpane'); hook('openDM', '#dmpane'); hook('openData', '#dpane');
+$$('nav button').forEach(b => b.addEventListener('click', () => store.set('shapes.view', b.dataset.view)));
+{ const last = store.get('shapes.view'), b = last && $('nav [data-view="' + last + '"]'); if (b && !b.hidden && b.getAttribute('aria-selected') !== 'true') b.click(); }
+document.addEventListener('keydown', e => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
+  const box = $$('.view.on input[type=search]').find(x => x.offsetParent) || $('.view.on #srvsearch'); if (box) { e.preventDefault(); box.focus(); }
+});
 
 loadOverview().catch(e => { $('#serverlist').innerHTML = `<div class="empty">${esc(e.message)}</div>`; });
 setInterval(() => loadOverview().catch(() => {}), 60000);
