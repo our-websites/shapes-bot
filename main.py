@@ -3095,6 +3095,12 @@ def handle_counting(msg):
 @bot.on("message")
 def on_message(msg):
     try:
+        trap = getattr(sys.modules[__name__], "honeypot_message", None)      # set by cogs/honeypot.py
+        if trap and not msg.get("command") and trap(msg):
+            return
+    except Exception as e:
+        print(f"[honeypot] {type(e).__name__}: {e}")
+    try:
         if handle_automod(msg):
             return
     except Exception as e:
